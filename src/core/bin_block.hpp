@@ -44,20 +44,20 @@ struct BinBlock {
         links[lane] = static_cast<std::uint16_t>(predecessor_link);
         return 1;
     }
-    int sample_count(unsigned lap_stamp) const {
-        int count=0;
-        for(auto lanes=stamp==lap_stamp?occupied:0u;lanes;lanes&=lanes-1)
-            count+=!(links[std::countr_zero(lanes)] & 1u);
-        return count;
-    }
-    // Drop the rewind boundary and suffix. Full blocks need just one mask write.
-    static void truncate(BinBlock* blocks, std::size_t count, unsigned lap_stamp, std::size_t first) {
-        for (std::size_t i = first / block_width; i < count; ++i) {
-            if (blocks[i].stamp == lap_stamp) {
-                const unsigned keep = i == first / block_width ? first % block_width : 0;
-                blocks[i].occupied &= (1u << keep) - 1u;
+    // Clear the rewind boundary and suffix, counting surviving visible samples.
+    static int truncate(BinBlock* blocks, std::size_t count, unsigned stamp, std::size_t first) {
+        int samples=0;
+        for(std::size_t i=0;i<count;++i) {
+            auto& block=blocks[i];
+            if(block.stamp!=stamp) continue;
+            if(i>=first/block_width) {
+                const unsigned keep=i==first/block_width?first%block_width:0;
+                block.occupied &= (1u<<keep)-1u;
             }
+            for(auto lanes=block.occupied;lanes;lanes&=lanes-1)
+                samples+=!(block.links[std::countr_zero(lanes)] & 1u);
         }
+        return samples;
     }
 };
 }

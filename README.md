@@ -7,6 +7,8 @@ See how you apply throttle and brake while driving in F1 25, then compare record
 - Adjustable panel size, position and background opacity.
 - Session lap review with two-lap comparisons, distance-based graphs, zoom and pan.
 
+The live graph keeps each accepted sample in the history window and draws uninterrupted held inputs as a single segment per pedal.
+
 The display uses game-reported inputs, not pedal force or raw hardware readings. It does not provide driving assistance or change car behaviour.
 
 ## Preview

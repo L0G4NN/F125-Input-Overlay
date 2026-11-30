@@ -14,8 +14,8 @@ g++ -std=c++20 -O1 -g -Wall -Wextra -Wpedantic -Werror \
   -Isrc tests/lap_review_fuzz.cpp -o build/lap_review_fuzz
 ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=halt_on_error=1 ./build/lap_review_fuzz
 
-g++ -std=c++20 -O2 -Isrc tests/review_benchmark.cpp -o build/review_benchmark
-./build/review_benchmark
+g++ -std=c++20 -O2 -Isrc tests/multi_benchmark.cpp -o build/multi_benchmark
+./build/multi_benchmark
 
 ZIG=/path/to/zig bash scripts/build.sh
 python3 scripts/package.py
