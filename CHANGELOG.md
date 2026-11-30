@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+_No changes yet._
+
+## 0.5.3 — Performance profiling and long-race improvements
+
 - Draw a continuous held throttle and brake with one line per channel. Keep each input transition, gap and raw sample. F6 reuses its plot while a held drag leaves the view unchanged.
 - Validate the UDP header and session once per recorder packet. Player and opponent tests use the same recorder as the addon.
 
