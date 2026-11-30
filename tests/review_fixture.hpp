@@ -1,5 +1,5 @@
 #pragma once
-#include "core/lap_review.hpp"
+#include "core/multi_review.hpp"
 #include <vector>
 namespace fixture {
 using Bytes=std::vector<unsigned char>;
@@ -26,7 +26,7 @@ inline Bytes motion_extra(std::uint32_t frame,float time,float value=.1f) {
 inline Bytes car_status(std::uint32_t frame,float time,float power=120000,float energy=2500000) {
     auto p=header(7,1239,frame,time);fp(p,62,power);fp(p,79,energy);return p;
 }
-inline void pair(input_trace::review::Recorder& r,unsigned lap,float distance,std::uint32_t frame,float time,bool reverse=false,float t=.75f,float b=.25f) {
+inline void pair(input_trace::review::MultiRecorder& r,unsigned lap,float distance,std::uint32_t frame,float time,bool reverse=false,float t=.75f,float b=.25f) {
     auto m=meta(lap,distance,frame,time),p=pedals(frame,time,t,b);
     if(reverse) { r.accept(p,time); r.accept(m,time); } else {r.accept(m,time); r.accept(p,time);}
 }

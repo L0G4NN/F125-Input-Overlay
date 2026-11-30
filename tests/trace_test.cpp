@@ -7,7 +7,39 @@ void check(bool pass, const char* message) {
     if (!pass) { std::cerr << message << '\n'; std::exit(1); }
 }
 bool near(double a, double b) { return std::abs(a-b) < 0.0001; }
+// Expand each submitted line against the raw samples to catch gaps, skipped
+// spikes, stale run lengths after eviction, and changes in draw order.
+template<std::size_t N>
+unsigned check_segments(const Trace<N>& trace) {
+    unsigned calls=0;
+    std::size_t i=0;
+    trace.for_each_segment([&](const Sample& from,const Sample& to) {
+        while(i+1<trace.size() && !trace[i+1].connected) ++i;
+        check(i+1<trace.size() && &trace[i]==&from,"segment starts at next connected edge");
+        const bool flat=&trace[i+1]!=&to;
+        do {
+            ++i;
+            check(i<trace.size() && trace[i].connected,"no segment crosses a gap");
+            if(flat) check(trace[i].throttle==from.throttle && trace[i].brake==from.brake,
+                           "every coalesced sample has exactly the same inputs");
+        } while(&trace[i]!=&to);
+        calls+=2;
+    });
+    while(i+1<trace.size()) check(!trace[++i].connected,"all raw edges covered");
+    return calls;
+}
 int main() {
+    Trace<> held;
+    for(unsigned i=0;i<=300;++i) held.append(i/60.,1,0);
+    check(check_segments(held)==2,"five seconds held needs one line per pedal");
+    Trace<37> wrapped;
+    for(unsigned i=0;i<900;++i) {
+        if(i%83==0) wrapped.unavailable();
+        if(i%151==0) {wrapped.pause(); wrapped.resume();}
+        wrapped.set_history(i%104<77?15:2);
+        wrapped.append((i%699)*.08f,i%107==22?.125f:1.f,i%79<12?1.f:0.f);
+        check_segments(wrapped);
+    }
     Trace<> trace;
     check(trace.latest() == nullptr, "empty trace must not show zero input");
     check(trace.append(0, 0, 1), "first sample");

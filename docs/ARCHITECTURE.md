@@ -13,7 +13,7 @@ Swofty loads the Windows addon and supplies lifecycle events, settings, draw cal
 
 ## Live history
 
-The live trace holds up to 8,192 timestamped samples over a selectable 2–15 seconds. Session time determines horizontal position. Wall time detects silence. Invalid data, a rewind or an interrupted queue breaks the trace. The receive loop reads at most 128 datagrams per paint. After a queue interruption it waits for an empty socket boundary before accepting new driving samples. While paused it can still process race results.
+The live trace holds up to 8,192 timestamped samples over a selectable 2–15 seconds. Session time determines horizontal position. Wall time detects silence. For an uninterrupted interval in which both pedal values stay identical, the live HUD draws the two endpoints. The ring still retains every timestamp. Invalid data, a rewind or an interrupted queue breaks the trace. The receive loop reads at most 128 datagrams per paint. After a queue interruption it waits for an empty socket boundary before accepting new driving samples. While paused it can still process race results.
 
 ## Review
 

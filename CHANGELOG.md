@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Draw a continuous held throttle and brake with one line per channel. Keep each input transition, gap and raw sample. F6 reuses its plot while a held drag leaves the view unchanged.
+- Validate the UDP header and session once per recorder packet. Player and opponent tests use the same recorder as the addon.
+
+- Add an **Enable performance profiling** toggle, off by default. Turn it on to report UDP processing, live HUD drawing, F6 panel drawing and plot rebuild times in Swofty’s performance log when its profiling API is available.
+
 - Populate recorder backing pages during addon load to reduce first-touch stalls during longer races. This increases initial working set.
 
 - Protect race history from delayed Session packets after a reset and preserve local laps when the player changes telemetry sharing.

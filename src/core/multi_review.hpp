@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 #include <type_traits>
+#include <memory>
 
 namespace input_trace::review {
 struct Participant {
@@ -16,9 +17,9 @@ struct Participant {
     }
 };
 // EA 2025 v3: packet 4, 30-byte prefix + 22 x 57-byte participant entries.
-inline bool decode_participants(std::span<const unsigned char> p,Pedals& h,
+inline bool decode_participants(std::span<const unsigned char> p,
                                 std::array<Participant,22>& out) {
-    if(!decode_common(p,h,4,1284) || p[29]>22) return false;
+    if(p[29]>22) return false;
     out={};
     for(unsigned i=0;i<p[29];++i) {
         const auto* c=p.data()+30+57*i;
@@ -35,7 +36,7 @@ inline bool decode_participants(std::span<const unsigned char> p,Pedals& h,
 }
 // Reserve zero-backed storage at load. Each session partitions it into
 // distance-sized, independent driver slices, with one extra slot per active lap.
-constexpr unsigned field_size=22, race_lap_limit=78, opponent_channels=4;
+constexpr unsigned field_size=22, opponent_channels=4;
 constexpr std::size_t telemetry_budget=192u*1024*1024;
 // Leave room for per-driver metadata, allocator rounding and split arenas.
 constexpr std::size_t history_budget=189u*1024*1024;
@@ -88,20 +89,20 @@ public:
     void reset() {
         for(auto& r:cars_) r.reset();
         roster_={};present_={};roster_seen_=false;session_=false;opponents_fresh_=false;
-        identity_known_={};capacity_=0;active_storage_=0;
+        identity_known_={};length_=0;sectors_={};capacity_=0;active_storage_=0;
         ++generation_;
     }
     void transport_gap() {for(auto& r:cars_) r.transport_gap();}
     void set_recording(bool on) {for(auto& r:cars_) r.set_recording(on);}
     bool available() const {return bool(pool_) && bool(extra_);}
     bool recording() const {return local().recording();}
-    bool session_ready() const {return local().session_ready();}
+    bool session_ready() const {return session_;}
     bool fresh_lap(double now) const {return local().fresh_lap(now);}
     bool garage(double now) const {return local().garage(now);}
     bool on_track(double now) const {return local().on_track(now);}
     bool steering(double now,float& value) const {return local().steering(now,value);}
-    float length() const {return local().length();}
-    float sector(unsigned i) const {return local().sector(i);}
+    float length() const {return length_;}
+    float sector(unsigned i) const {return i<2?sectors_[i]:0;}
     unsigned generation() const {return generation_;}
     unsigned player_index() const {return player_;}
     const Recorder& driver(unsigned i) const {return cars_[i<22?i:player_];}
@@ -137,10 +138,9 @@ public:
         return history_backing[0]*sizeof(PedalBlock)+history_backing[1]*sizeof(ExtraBlock);
     }
     void accept(std::span<const unsigned char> p,double wall) {
-        if(p.size()<29 || !std::isfinite(wall)) return;
         Pedals h{};
+        if(!std::isfinite(wall) || !decode_review_header(p,h)) return;
         if(p[6]==1) {
-            if(!decode_common(p,h,1,753)) return;
             const unsigned len=unsigned(p[33])|unsigned(p[34])<<8;
             if(len<100 || len>bins_per_lap*2 || p[36]>127 || p[44]!=0 || p[154]!=0) return;
             if(retired_.contains(h.session)) return;
@@ -152,20 +152,22 @@ public:
                 reset();
             if(!session_) {
                 first_session_frame_=h.frame;
+                for(auto& car:cars_) car.length_=float(len);
                 configure_history(len,h.player);
                 ++generation_;
             }
             session_=true;uid_=h.session;player_=h.player;track_=p[36];length_=len;session_frame_=h.frame;
-            std::copy(p.begin(),p.end(),session_packet_.begin());
-            for(unsigned i=0;i<22;++i) cars_[i].accept(p,wall,i);
+            const float s2=f32(p.data()+745),s3=f32(p.data()+749);
+            sectors_={};
+            if(s2>0 && s3>s2 && s3<len) sectors_={s2,s3};
             return;
         }
-        if(!session_ || p[27]!=player_) return;
+        if(!session_ || h.player!=player_ || h.session!=uid_) return;
         // A delayed roster or car packet can share the UID of a prior track layout.
-        if(newer(first_session_frame_,u32(p.data()+23))) return;
+        if(newer(first_session_frame_,h.frame)) return;
         if(p[6]==4) {
             std::array<Participant,22> next{};
-            if(!decode_participants(p,h,next) || h.session!=uid_ ||
+            if(!decode_participants(p,next) ||
                (roster_seen_ && !newer(h.frame,roster_frame_))) return;
             bool changed=!roster_seen_;
             for(unsigned i=0;i<22;++i) {
@@ -173,7 +175,7 @@ public:
                 const bool returning=next[i].active && !present_[i];
                 if(next[i].active && roster_[i].active &&
                    (!next[i].same_identity(roster_[i]) || (i!=player_ && next[i].public_!=roster_[i].public_))) {
-                    cars_[i].reset();cars_[i].accept(session_packet_,wall,i);changed=true;identity_known_[i]=true;identity_frame_[i]=h.frame;
+                    cars_[i].reset();changed=true;identity_known_[i]=true;identity_frame_[i]=h.frame;
                 }
                 if(i!=player_ && present_[i] && !next[i].active) cars_[i].gap();
                 if(i!=player_ && returning) {
@@ -190,23 +192,22 @@ public:
         // Race-end updates apply to previously identified cars even after
         // periodic participant updates stop. Session History targets one car.
         if(p[6]==8) {
-            for(unsigned i=0;i<22;++i) if(i==player_ || roster_[i].active) dispatch(i,p,wall);
+            for(unsigned i=0;i<22;++i) if(i==player_ || roster_[i].active) dispatch(i,p,wall,h);
             return;
         }
         if(p[6]==11) {
-            if(p.size()==1460 && p[29]<22 && (p[29]==player_ || roster_[p[29]].active))
-                dispatch(p[29],p,wall);
+            if(p[29]<22 && (p[29]==player_ || roster_[p[29]].active))
+                dispatch(p[29],p,wall,h);
             return;
         }
-        if(p[6]!=2 && p[6]!=6 && p[6]!=7 && p[6]!=13) return;
         const bool fresh=roster_seen_ && wall>=roster_wall_ && wall-roster_wall_<=10;
         if(!fresh && opponents_fresh_) for(unsigned i=0;i<22;++i) if(i!=player_) cars_[i].gap();
         opponents_fresh_=fresh;
-        dispatch(player_,p,wall);
-        if(!fresh) return;
+        dispatch(player_,p,wall,h);
+        if(!fresh || p[6]==13) return;
         for(unsigned i=0;i<22;++i) if(i!=player_ && present_[i]) {
-            if(p[6]==13 || (p[6]==7 && !roster_[i].public_)) continue;
-            dispatch(i,p,wall);
+            if(p[6]==7 && !roster_[i].public_) continue;
+            dispatch(i,p,wall,h);
         }
     }
 private:
@@ -219,22 +220,22 @@ private:
         auto* extra=extra_.get();
         for(unsigned i=0;i<field_size;++i) {
             const unsigned channels=i==player?extra_channels:opponent_channels;
-            cars_[i].attach(pedals,extra,stamp_,layout.slots,capacity_,channels,layout.pedals,layout.extended);
+            cars_[i].attach(pedals,extra,stamp_,layout.slots,channels,layout.pedals,layout.extended);
             pedals+=layout.slots*block_count(layout.pedals);
             extra+=layout.slots*channels*block_count(layout.extended);
         }
     }
     static bool newer(std::uint32_t a,std::uint32_t b) {return a!=b && std::uint32_t(a-b)<0x80000000u;}
     const Recorder& local() const {return cars_[player_];}
-    void dispatch(unsigned i,std::span<const unsigned char> p,double wall) {
-        const auto frame=u32(p.data()+23);
+    void dispatch(unsigned i,std::span<const unsigned char> p,double wall,Pedals h) {
+        const auto frame=h.frame;
+        h.player=i;
         if(identity_known_[i] && frame!=identity_frame_[i] && !newer(frame,identity_frame_[i])) return;
-        auto before=cars_[i].generation();cars_[i].accept(p,wall,i);
+        auto before=cars_[i].generation();cars_[i].accept(p,wall,h);
         if(cars_[i].generation()!=before) {
             // Per-car validation has established a real rewind. All other cars
             // must await their own target metadata, including missing/inactive cars.
-            Pedals rewind{};rewind.frame=frame;rewind.time=f32(p.data()+15);
-            for(unsigned j=0;j<22;++j) if(j!=i) cars_[j].request_rewind(rewind);
+            for(unsigned j=0;j<22;++j) if(j!=i) cars_[j].request_rewind(h);
             ++generation_;
         }
     }
@@ -244,7 +245,7 @@ private:
     std::array<std::uint32_t,22> identity_frame_{};
     std::array<bool,22> identity_known_{},present_{};
     std::array<Participant,22> roster_{};
-    std::array<unsigned char,753> session_packet_{};
+    std::array<float,2> sectors_{};
     RetiredSessions retired_;
     std::optional<std::uint64_t> uid_;
     std::uint32_t session_frame_{},first_session_frame_{},roster_frame_{};

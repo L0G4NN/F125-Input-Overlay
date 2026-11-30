@@ -21,7 +21,7 @@ int main() {
     assert(show_live_hud(true,false,true));
     assert(show_live_hud(false,true,false)); // explicit troubleshooting override
     // Visibility metadata works without the review pool (older cores or allocation failure).
-    review::Recorder r; r.accept(session(),0);
+    review::MultiRecorder r; r.accept(session(),0);
     assert(!r.on_track(0) && !r.garage(0)); // session packet alone is not lap evidence
     r.accept(meta(1,10,1,.01f,0),1);
     assert(r.garage(1) && !r.on_track(1));
@@ -36,5 +36,5 @@ int main() {
     r.reset();assert(!r.on_track(2) && !r.garage(2));
     // No pool -> packet processing must never dereference a recording slot.
     r.accept(session(),0);pair(r,1,0,1,.01f);pair(r,2,0,2,.02f);
-    assert(!r.available() && r.size()==0 && r.on_track(.02));
+    assert(!r.available() && r.driver(0).size()==0 && r.on_track(.02));
 }

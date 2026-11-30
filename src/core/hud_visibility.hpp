@@ -10,9 +10,7 @@ inline bool show_waiting_hud(bool paused,bool fresh_garage) {
 inline bool show_live_hud(bool hide_in_menus,bool paused,bool fresh_on_track) {
     return !hide_in_menus || (!paused && fresh_on_track);
 }
-}
 
-namespace input_trace {
 // Pause review does not depend on UDP freshness: telemetry may stop in menus.
 inline bool review_interactive(bool paused,bool fresh_garage) {
     return paused || fresh_garage;

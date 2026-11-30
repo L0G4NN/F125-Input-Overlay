@@ -6,6 +6,7 @@
 #include "core/layout.hpp"
 #include "core/hud_visibility.hpp"
 #include "core/receive_gate.hpp"
+#include "perf_probes.hpp"
 #include "review_panel.hpp"
 #include <algorithm>
 #include <atomic>
@@ -21,27 +22,35 @@ input_trace::Feed feed;
 input_trace::ReceiveGate receive_gate;
 input_trace::review::MultiRecorder recorder;
 input_trace::review::Panel review_panel;
+input_trace::PerfProbes registered_probes;
+std::atomic<bool> profiling{false};
 bool review_supported{};
 using PauseQuery=std::uint32_t (*)();
 PauseQuery pause_query{};
 bool attempted{}, socket_error{}, was_enabled=true;
-void settings(const char* id,const SwoftySettingValue* v,void*) {
-    if(!v) return;
-    if(v->type==SWOFTY_SETTING_TOGGLE) {
-        if(std::strcmp(id,"enabled")==0) enabled=v->toggle!=0;
-        if(std::strcmp(id,"bars")==0) bars=v->toggle!=0;
-        if(std::strcmp(id,"recording")==0) recording=v->toggle!=0;
-        if(std::strcmp(id,"hide_in_menus")==0) hide_in_menus=v->toggle!=0;
-    } else if(v->type==SWOFTY_SETTING_SLIDER && std::isfinite(v->slider)) {
-        auto value=[&](int lo,int hi){return int(std::clamp(v->slider,double(lo),double(hi)));};
-        if(std::strcmp(id,"review_key")==0) review_key=value(6,12);
-        if(std::strcmp(id,"history")==0) history=value(2,15);
-        if(std::strcmp(id,"width")==0) width=value(280,900);
-        if(std::strcmp(id,"height")==0) height=value(120,360);
-        if(std::strcmp(id,"opacity")==0) opacity=value(0,100);
-        if(std::strcmp(id,"anchor")==0) anchor=value(0,3);
-        if(std::strcmp(id,"horizontal")==0) horizontal=value(0,100);
-        if(std::strcmp(id,"vertical")==0) vertical=value(0,100);
+void watch_settings() {
+    auto watch=[](const char* id,unsigned type,SwoftySettingFn callback,void* target) {
+        SwoftySettingValue value{};
+        if(api->setting && api->setting(id,type,&value)) callback(id,&value,target);
+        if(api->watch_setting) api->watch_setting(id,callback,target);
+    };
+    struct Toggle { const char* id; std::atomic<bool>& value; };
+    for(auto [id,value]: {Toggle{"enabled",enabled},{"bars",bars},{"profiling",profiling},
+                          {"recording",recording},{"hide_in_menus",hide_in_menus}}) {
+        watch(id,SWOFTY_SETTING_TOGGLE,[](const char*,const SwoftySettingValue* v,void* target) {
+            if(v && v->type==SWOFTY_SETTING_TOGGLE) *static_cast<std::atomic<bool>*>(target)=v->toggle!=0;
+        },&value);
+    }
+    struct Slider { const char* id; std::atomic<int>& value; double low,high; };
+    static Slider sliders[]={{"review_key",review_key,6,12},{"history",history,2,15},{"width",width,280,900},
+        {"height",height,120,360},{"opacity",opacity,0,100},{"anchor",anchor,0,3},
+        {"horizontal",horizontal,0,100},{"vertical",vertical,0,100}};
+    for(auto& slider:sliders) {
+        watch(slider.id,SWOFTY_SETTING_SLIDER,[](const char*,const SwoftySettingValue* v,void* target) {
+            auto& setting=*static_cast<Slider*>(target);
+            if(v && v->type==SWOFTY_SETTING_SLIDER && std::isfinite(v->slider))
+                setting.value=int(std::clamp(v->slider,setting.low,setting.high));
+        },&slider);
     }
 }
 void reset_event(const SwoftyEvent*,void*) { reset_requested=true; paused=false; }
@@ -78,6 +87,7 @@ void paint(SwoftyPaint* p,void*) {
         if(review_supported) review_panel.close(api->overlay);
         was_enabled=false; return;
     }
+    const auto& perf = registered_probes.for_frame(profiling.load(std::memory_order_relaxed));
     if(!attempted) open_socket();
     if(on!=was_enabled) {feed.clear(); recorder.reset(); receive_gate=input_trace::ReceiveGate{}; was_enabled=on;}
     recorder.set_recording(recording.load());
@@ -87,6 +97,7 @@ void paint(SwoftyPaint* p,void*) {
     const double now=double(GetTickCount64())/1000;
     if(receive_gate.begin(now,reset,is_paused)) { recorder.transport_gap(); if(!is_paused) feed.trace.unavailable(); }
     if(sock!=INVALID_SOCKET) {
+        const input_trace::PerfProbes::Scope timing(perf, perf.udp);
         unsigned char packet[2048];
         bool drained=false;
         // Fixed receive budget: no blocking or unbounded drain in render callback.
@@ -113,8 +124,8 @@ void paint(SwoftyPaint* p,void*) {
     const bool review_safe=input_trace::review_interactive(is_paused,recorder.garage(now));
     DWORD foreground_pid=0;
     if(review_supported && review_safe) GetWindowThreadProcessId(GetForegroundWindow(),&foreground_pid);
-    review_panel.paint(api,p,recorder,now,review_safe,
-                       foreground_pid==GetCurrentProcessId(),VK_F1+review_key.load()-1,review_supported);
+    review_panel.paint(api,p,recorder,review_safe,
+                       foreground_pid==GetCurrentProcessId(),VK_F1+review_key.load()-1,review_supported,perf);
     if(review_panel.open()) return;
     const auto panel=input_trace::layout(sw,sh,width.load(),height.load(),anchor.load(),horizontal.load(),vertical.load());
     const float x=panel.x,y=panel.y,w=panel.w,h=panel.h,scale=panel.scale;
@@ -126,6 +137,7 @@ void paint(SwoftyPaint* p,void*) {
         return;
     }
     if(!input_trace::show_live_hud(hide_in_menus.load(),is_paused,recorder.on_track(now))) return;
+    const input_trace::PerfProbes::Scope timing(perf, perf.live_hud);
     ov->rect(p,x,y,w,h,std::uint32_t(opacity.load()*255/100));
     const float gx=x+36*scale, gy=y+48*scale, gw=w-100*scale, gh=h-68*scale;
     for(int i=0;i<3;++i) {
@@ -140,13 +152,12 @@ void paint(SwoftyPaint* p,void*) {
         std::snprintf(steering_text,sizeof steering_text,"Front-wheel angle: %+.1f deg",steering_angle);
     else std::snprintf(steering_text,sizeof steering_text,"Front-wheel angle: --");
     ov->text(p,x+8*scale,y+24*scale,12*scale,0xb7dfffff,steering_text);
-    for(std::size_t i=1;i<feed.trace.size();++i) {
-        if(!feed.trace[i].connected) continue;
+    feed.trace.for_each_segment([&](const auto& from,const auto& to) {
         for(bool brake:{false,true}) {
-            auto a=feed.trace.point(feed.trace[i-1],brake,gw,gh), b=feed.trace.point(feed.trace[i],brake,gw,gh);
+            auto a=feed.trace.point(from,brake,gw,gh), b=feed.trace.point(to,brake,gw,gh);
             ov->line(p,gx+float(a.x),gy+float(a.y),gx+float(b.x),gy+float(b.y),2*scale,brake?0xff4545ff:0x32e875ff);
         }
-    }
+    });
     auto last=feed.trace.latest();
     for(int i=0;i<2;++i) {
         const float bx=gx+gw+(8+26*i)*scale;
@@ -184,27 +195,26 @@ void* allocate_review_pages(std::size_t bytes) {
 void release_review_pages(void* pages) { VirtualFree(pages,0,MEM_RELEASE); }
 void start() {
     HMODULE core=GetModuleHandleW(L"swofty_core.dll");
+    if (core) {
+        using Probes = input_trace::PerfProbes;
+        registered_probes = Probes::create(
+            std::bit_cast<Probes::Register>(GetProcAddress(core, "SwoftyPerfProbe")),
+            std::bit_cast<Probes::Enter>(GetProcAddress(core, "SwoftyPerfEnter")),
+            std::bit_cast<Probes::Leave>(GetProcAddress(core, "SwoftyPerfLeave")));
+    }
     using VersionQuery=std::uint32_t (*)();
     auto version=core?std::bit_cast<VersionQuery>(GetProcAddress(core,"SwoftyCoreOverlayVersion")):nullptr;
     pause_query=core?std::bit_cast<PauseQuery>(GetProcAddress(core,"SwoftyCorePauseReasons")):nullptr;
     review_supported=version && version()>=3;
     if(review_supported && !recorder.initialize(allocate_review_pages,release_review_pages)) { review_supported=false; api->log("[input-overlay] review pool allocation failed; live overlay remains enabled"); }
     if(!review_supported) api->log("[input-overlay] lap review needs overlay input v3; live overlay remains enabled");
-    const char* names[]={"enabled","bars","history","width","height","opacity","anchor","horizontal","vertical","recording","review_key","hide_in_menus"};
-    for(auto id:names) {
-        const unsigned type=(std::strcmp(id,"enabled")==0 || std::strcmp(id,"bars")==0 || std::strcmp(id,"recording")==0 || std::strcmp(id,"hide_in_menus")==0)?SWOFTY_SETTING_TOGGLE:SWOFTY_SETTING_SLIDER;
-        SwoftySettingValue v{};
-        if(api->setting && api->setting(id,type,&v)) settings(id,&v,nullptr);
-        if(api->watch_setting) api->watch_setting(id,settings,nullptr);
-    }
+    watch_settings();
     api->log("[input-overlay] live HUD hidden in menus by default; requires fresh UDP lap data while driving");
-    if(api->events) {
-        api->events->subscribe(SWOFTY_EVENT_SESSION_START,reset_event,nullptr,nullptr);
-        api->events->subscribe(SWOFTY_EVENT_SESSION_END,reset_event,nullptr,nullptr);
-        api->events->subscribe(SWOFTY_EVENT_PAUSE,pause_event,nullptr,nullptr);
-        api->events->subscribe(SWOFTY_EVENT_RESUME,pause_event,nullptr,nullptr);
-    }
-    int result=api->events ? api->events->on_frame(register_overlay,nullptr,nullptr) : SWOFTY_ASSET_UNAVAILABLE;
+    for(auto event:{SWOFTY_EVENT_SESSION_START,SWOFTY_EVENT_SESSION_END})
+        api->events->subscribe(event,reset_event,nullptr,nullptr);
+    for(auto event:{SWOFTY_EVENT_PAUSE,SWOFTY_EVENT_RESUME})
+        api->events->subscribe(event,pause_event,nullptr,nullptr);
+    int result=api->events->on_frame(register_overlay,nullptr,nullptr);
     api->log("[input-overlay] overlay registration %d; enable UDP 2025 to 127.0.0.1:20777",result);
 }
 }

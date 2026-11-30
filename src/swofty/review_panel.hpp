@@ -1,4 +1,5 @@
 #pragma once
+#include "perf_probes.hpp"
 #include "core/review_plot.hpp"
 #include "core/multi_review.hpp"
 // Included by the Windows adapter. All methods are called by its render owner.
@@ -17,12 +18,12 @@ public:
         open_=false; dragging_=false; dropdown_=-1;
     }
     bool open() const { return open_; }
-    template<class Source>
-    void paint(const SwoftyApi* api,SwoftyPaint* paint,const Source& r,
-               double now,bool safe,bool active_window,int hotkey,bool supported) {
+    void paint(const SwoftyApi* api,SwoftyPaint* paint,const MultiRecorder& r,
+               bool safe,bool active_window,int hotkey,bool supported,
+               const PerfProbes& perf = {}) {
         if(!supported) return; // Never access v3 fields without runtime feature detection.
         auto ov=api->overlay;
-        if(generation_!=r.generation()) { close(ov); generation_=r.generation(); x_=y_=-1; xd_=yd_=r.player_index(); scroll_=0; view_end_=0; dirty_=true; }
+        if(generation_!=r.generation()) { close(ov); generation_=r.generation(); x_=y_=-1; xd_=yd_=r.player_index(); scroll_=0; view_end_=0; }
         if(!safe || !active_window || !r.available()) { close(ov); return; }
         SwoftyInput in{}; in.size=sizeof in;
         if(ov->input(paint,&in)!=SWOFTY_ASSET_OK) { close(ov); return; }
@@ -35,13 +36,14 @@ public:
             if(x_<0) {
                 const auto& driver=r.driver(xd_);
                 for(int i=int(driver.size())-1;i>=0;--i) {
-                    if(!driver.lap(i).limited) { x_=i; dirty_=true; break; }
+                    if(!driver.lap(i).limited) { x_=i; break; }
                 }
             }
             return; // Wait for our own focused snapshot before interacting.
         }
         if(!open_) return;
         if(key(in,VK_ESCAPE)) { if(dropdown_>=0) dropdown_=-1; else close(ov); return; }
+        const PerfProbes::Scope paint_timing(perf, perf.review);
         float sw=0,sh=0; ov->size(paint,&sw,&sh);
         float scale=std::min(sw/1920,sh/1080);
         if(scale<=0) { close(ov); return; }
@@ -102,7 +104,7 @@ public:
                 if(click && inside(20,y,540,42)) {
                     if(dropdown_==0) {if(xd_!=car) x_=-1;xd_=car;browse_y_=false;}
                     else {if(yd_!=car) y_=-1;yd_=car;browse_y_=true;}
-                    scroll_=0;dirty_=true;dropdown_=-1;break;
+                    scroll_=0;dropdown_=-1;break;
                 }
             }
             if(count>8) {
@@ -133,29 +135,25 @@ public:
             text(20,yy,label,isx?Theme::x:isy?Theme::y:Theme::foreground);
             std::snprintf(label,sizeof label,"%s%s%s",l.invalid?"INVALID ":"",l.partial?"PARTIAL ":"",l.limited?"NO TRACE":l.out?"OUT LAP":l.in?"IN LAP":"");
             ov->text(paint,ox+20*scale,oy+(yy+23)*scale,14*scale,Theme::muted,label);
-            if(button(435,yy-3,52,isx?"X *":"X",isx?Theme::x:Theme::border)) { xd_=browsed;x_=i;dirty_=true; }
-            if(button(500,yy-3,52,isy?"Y *":"Y",isy?Theme::y:Theme::border)) { yd_=browsed;y_=i;dirty_=true; }
+            if(button(435,yy-3,52,isx?"X *":"X",isx?Theme::x:Theme::border)) { xd_=browsed;x_=i; }
+            if(button(500,yy-3,52,isy?"Y *":"Y",isy?Theme::y:Theme::border)) { yd_=browsed;y_=i; }
         }
         if(!list.size()) text(20,160,!r.recording()?"Recording disabled.":!r.session_ready()?"Waiting for UDP session metadata.":"No completed laps for this driver yet.");
         }
         const auto& rx=r.driver(xd_);const auto& ry=r.driver(yd_);
-        if(button(600,62,180,"Clear comparison")) { y_=-1; dirty_=true; }
+        if(button(600,62,180,"Clear comparison")) { y_=-1; }
         if(button(965,62,200,split_?"View: separate":"View: overlay")) split_=!split_;
-        if(button(800,62,140,"Reset view")) { view_begin_=0; view_end_=r.length(); dirty_=true; }
-        if(view_end_<=view_begin_ || view_end_>r.length()) { view_begin_=0; view_end_=r.length(); dirty_=true; }
-        char selection[160];
-        unsigned xn=x_>=0 && std::size_t(x_)<rx.size()?rx.lap(std::size_t(x_)).number:0;
-        unsigned yn=y_>=0 && std::size_t(y_)<ry.size()?ry.lap(std::size_t(y_)).number:0;
-        if(xn) std::snprintf(selection,sizeof selection,"X: %.16s / lap %u",r.driver_name(xd_),xn);
-        else std::snprintf(selection,sizeof selection,"X: %.16s / no lap",r.driver_name(xd_));
-        text(1200,52,selection,Theme::x);
-        if(yn) std::snprintf(selection,sizeof selection,"Y: %.16s / lap %u",r.driver_name(yd_),yn);
-        else std::snprintf(selection,sizeof selection,"Y: %.16s / no lap",r.driver_name(yd_));
-        text(1200,76,selection,Theme::y);
+        if(button(800,62,140,"Reset view") || view_end_<=view_begin_ || view_end_>r.length()) { view_begin_=0; view_end_=r.length(); }
         for(int side=0;side<2;++side) {
             const auto& driver=side?ry:rx;
             const int selected=side?y_:x_;
-            const unsigned ms=selected>=0 && std::size_t(selected)<driver.size()?driver.lap(std::size_t(selected)).time_ms:0;
+            const Lap* lap=selected>=0 && std::size_t(selected)<driver.size()?&driver.lap(selected):nullptr;
+            char selection[160];
+            const auto name=r.driver_name(side?yd_:xd_);
+            if(lap) std::snprintf(selection,sizeof selection,"%c: %.16s / lap %u",side?'Y':'X',name,lap->number);
+            else std::snprintf(selection,sizeof selection,"%c: %.16s / no lap",side?'Y':'X',name);
+            text(1200,52+24.f*side,selection,side?Theme::y:Theme::x);
+            const unsigned ms=lap?lap->time_ms:0;
             char timing[24];
             if(ms) std::snprintf(timing,sizeof timing,"%u:%02u.%03u",ms/60000,(ms/1000)%60,ms%1000);
             else std::snprintf(timing,sizeof timing,"--:--.---");
@@ -164,10 +162,10 @@ public:
         const char* pages[]={"Pedals","Speed / Gear","ERS","Wheel slip","Aero height"};
         for(int i=0;i<5;++i) {
             const float tx=600+i*230.f;
-            if(button(tx,104,220,pages[i])) {page_=i;dirty_=true;}
+            if(button(tx,104,220,pages[i])) {page_=i;}
             if(page_==i) rect(tx,134,220,3,Theme::x);
         }
-        if(page_==3 && button(20,770,250,wheel_names_[wheel_])) {wheel_=(wheel_+1)%4;dirty_=true;}
+        if(page_==3 && button(20,770,250,wheel_names_[wheel_])) {wheel_=(wheel_+1)%4;}
         int channel0=-1,channel1=-1;
         const char* title0="THROTTLE (%)",*title1="BRAKE (%)";
         if(page_==1) {channel0=0;channel1=1;title0="SPEED (km/h)";title1="GEAR (-1 reverse, 0 neutral)";}
@@ -180,17 +178,20 @@ public:
         if(in.wheel && over && r.length()>0) {
             float span=view_end_-view_begin_, centre=view_begin_+fraction*span;
             span=std::clamp(span*(in.wheel>0?.8f:1.25f),std::min(20.f,r.length()),r.length());
-            view_begin_=std::clamp(centre-fraction*span,0.f,r.length()-span); view_end_=view_begin_+span; dirty_=true;
+            view_begin_=std::clamp(centre-fraction*span,0.f,r.length()-span); view_end_=view_begin_+span;
         }
         if(click && over) { dragging_=true; drag_x_=mx; drag_begin_=view_begin_; }
         if(!(in.buttons&SWOFTY_MOUSE_LEFT)) dragging_=false;
         if(dragging_) {
             float span=view_end_-view_begin_;
             view_begin_=std::clamp(drag_begin_-(mx-drag_x_)/gw*span,0.f,std::max(0.f,r.length()-span));
-            view_end_=view_begin_+span; dirty_=true;
+            view_end_=view_begin_+span;
         }
-        if(dirty_) {
-            plot_.build(rx,x_,ry,y_,view_begin_,view_end_,channel0,channel1); dirty_=false;
+        const PlotView view{generation_,xd_,yd_,x_,y_,channel0,channel1,view_begin_,view_end_};
+        if(view!=plotted_) {
+            const PerfProbes::Scope rebuild_timing(perf, perf.rebuild);
+            plot_.build(rx,x_,ry,y_,view_begin_,view_end_,channel0,channel1);
+            plotted_=view;
         }
         for(float top:{gy,gy2}) rect(gx-16,top-30,gw+32,gh+56,Theme::surface);
         for(unsigned s=0;s<4;++s) {
@@ -303,17 +304,23 @@ public:
         std::snprintf(capacity,sizeof capacity,"%u detailed laps per driver; later laps: timing only.",
                       r.detailed_lap_capacity());
         if(r.session_ready()) text(620,910,r.metadata_limit()?"Lap metadata limit reached.":capacity,Theme::muted);
-        (void)now;
     }
 private:
     static bool key(const SwoftyInput& i,int vk) { return vk>0 && vk<256 && (i.keys_pressed[vk/8]&(1u<<(vk%8))); }
     static constexpr const char* wheel_names_[4]={"Wheel: rear left","Wheel: rear right","Wheel: front left","Wheel: front right"};
     int page_{},wheel_{},dropdown_{-1},driver_scroll_{};
+    struct PlotView {
+        unsigned generation,driver_x,driver_y;
+        int lap_x,lap_y,channel0,channel1;
+        float begin,end;
+        bool operator==(const PlotView&) const = default;
+    };
+    std::optional<PlotView> plotted_;
     Plot plot_{};
     unsigned generation_{},xd_{},yd_{};
     bool browse_y_{};
     int x_{-1},y_{-1},scroll_{};
     float view_begin_{},view_end_{},drag_x_{},drag_begin_{};
-    bool open_{},dragging_{},dirty_{true},split_{true};
+    bool open_{},dragging_{},split_{true};
 };
 }
