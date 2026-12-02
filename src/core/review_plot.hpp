@@ -1,11 +1,64 @@
 #pragma once
 #include "lap_review.hpp"
 namespace input_trace::review {
-struct Column { float lo{}, hi{}, first{}, last{}; int previous{-1}; bool valid{}, broken{}; };
+struct Column {
+    float lo{}, hi{}, first{}, last{};
+    int previous{-1};
+    bool valid{}, broken{};
+
+    void include(float minimum,float maximum,int predecessor) {
+        if(!valid) {
+            lo=minimum;hi=maximum;first=maximum;previous=predecessor;valid=true;
+        } else {
+            lo=std::min(lo,minimum);hi=std::max(hi,maximum);
+            if(predecessor<0) {broken=true;previous=-1;}
+        }
+        last=maximum;
+    }
+};
 struct Plot {
     static constexpr unsigned columns=176; // reserve geometry for sector dashes and page controls
     Column series[4][columns]{};
     float low[2]{0,0},high[2]{1,1};
+    // Compare measured peak speeds within the same 16 m distance bin, before
+    // reducing those bins to display columns. A missing side has no delta.
+    void build_speed(const Recorder& rx,int x,const Recorder& ry,int y,float begin,float end) {
+        *this={};
+        low[1]=-1;
+        if(!std::isfinite(begin) || !std::isfinite(end) || end<=begin) return;
+        auto selected_lap=[](const Recorder& recorder,int index) -> const Lap* {
+            if(index<0 || std::size_t(index)>=recorder.size()) return nullptr;
+            const auto& lap=recorder.lap(std::size_t(index));
+            return lap.limited?nullptr:&lap;
+        };
+        const auto* lap_x=selected_lap(rx,x);
+        const auto* lap_y=selected_lap(ry,y);
+        const auto first=unsigned(std::clamp(begin/16.f,0.f,float(extra_bins-1)));
+        const auto last=unsigned(std::clamp(end/16.f,0.f,float(extra_bins-1)));
+        int previous_bin[3]{-1,-1,-1},previous_col[3]{-1,-1,-1};
+        for(unsigned i=first;i<=last;++i) {
+            const float start=float(i)*16.f;
+            if(start+16<=begin || start>end) continue;
+            const float position=(std::max(begin,start)-begin)/(end-begin);
+            const auto col=std::min(unsigned(position*columns),columns-1);
+            auto append=[&](unsigned slot,float speed,unsigned predecessor) {
+                const bool joined=previous_bin[slot]>=0 && predecessor==unsigned(previous_bin[slot]+1);
+                series[slot][col].include(speed,speed,joined?previous_col[slot]:-1);
+                previous_col[slot]=int(col);previous_bin[slot]=int(i);
+            };
+            const auto a=lap_x?rx.extra(*lap_x,0,i):std::nullopt;
+            const auto b=lap_y?ry.extra(*lap_y,0,i):std::nullopt;
+            if(a) {append(0,a->hi,a->link>>1);high[0]=std::max(high[0],a->hi);}
+            if(b) {append(2,b->hi,b->link>>1);high[0]=std::max(high[0],b->hi);}
+            if(a && b) {
+                const float delta=a->hi-b->hi;
+                // A difference line requires uninterrupted coverage on both laps.
+                append(1,delta,a->link==b->link?a->link>>1:0);
+                high[1]=std::max(high[1],std::abs(delta));
+            }
+        }
+        low[1]=-high[1];
+    }
     void build(const Recorder& r,int x,int y,float begin,float end,int channel0=-1,int channel1=-1) {
         build(r,x,r,y,begin,end,channel0,channel1);
     }
@@ -46,10 +99,8 @@ struct Plot {
                         link=pedal->link;
                     }
                     bool joined=previous_bin[channel]>=0 && (link>>1)==unsigned(previous_bin[channel]+1);
-                    auto& c=series[selection*2+channel][col];
-                    if(!c.valid) { c.lo=lo;c.hi=hi;c.first=hi;c.valid=true;c.previous=joined?previous_col[channel]:-1; }
-                    else { c.lo=std::min(c.lo,lo);c.hi=std::max(c.hi,hi);if(!joined) {c.broken=true;c.previous=-1;} }
-                    c.last=hi;previous_bin[channel]=int(i);previous_col[channel]=int(col);
+                    series[selection*2+channel][col].include(lo,hi,joined?previous_col[channel]:-1);
+                    previous_bin[channel]=int(i);previous_col[channel]=int(col);
                     if(ext) {
                         if(!have[channel]) {
                             bool height=(channel?channel1:channel0)>=12;

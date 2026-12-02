@@ -21,15 +21,9 @@ The live HUD image shows an earlier in-game layout.
 
 ### F6 lap comparison
 
-The Bahrain 2026 example compares two synthetic laps over the full 5.412 km layout. In **View: overlay**, the cyan and amber traces share the same axes on each graph. The preview was rendered in a test host with a substitute font.
+The Speed page compares two synthetic Bahrain laps. The solid cyan and amber lines show each lap’s speed. At the same distance, the lower graph shows how much faster or slower the cyan lap was. The preview uses a test host and a substitute font.
 
-#### Pedals
-
-![F6 lap review in Overlay mode with cyan and amber throttle and brake traces for two example laps at Bahrain 2026](docs/images/F6-lap-review.png)
-
-#### Speed / Gear
-
-![F6 Speed / Gear page in Overlay mode with speed and gear traces for the same two Bahrain 2026 example laps](docs/images/F6-lap-review-speed-gear.png)
+![F6 Speed page comparing two laps at Bahrain, with solid speed traces and their signed difference in km/h](docs/images/F6-lap-review.png)
 
 ## Install and start driving
 
@@ -65,9 +59,11 @@ Choose a corner, then move inward with **Horizontal position** and **Vertical po
 
 Leave **Record session laps in memory** on while driving. Pause during the session (or return to the garage unpaused), press **F6** while the game window is active.
 
-Choose drivers independently with the **X v** and **Y v** buttons. Use **Laps: X driver / Y driver** to choose whose list to browse, then select **X** and **Y** beside completed laps. X is cyan and Y is amber. Click **View** to switch between separate X/Y lanes and shared axes for throttle and brake. Scroll over a graph to zoom, drag to pan, and use **Reset view** to fit the lap. Press **Escape**, **Close**, or your review key to return to the game. The default review key is F6 and can be changed to F6–F12. Existing Swofty profiles may retain a saved F8 binding; change it in addon settings.
+Open the cyan or amber lap selector, choose a driver and select one of their completed laps. On **Speed**, hover over either graph to inspect both laps at the same track distance. A difference of **+10 km/h** means the cyan lap’s peak speed was 10 km/h higher in that 16 m section. Scroll over a graph to zoom, drag to pan and use **Reset view** to fit the lap.
 
-**The recorder retains up to 78 detailed completed laps per driver**, plus the active lap, for up to 22 cars. Later laps show **NO TRACE** and retain timing. Very long layouts may lower the per-driver quota to stay within the 192 MiB recorder budget. F6 displays the session quota. Slip and aero data remain player-only; restricted opponent ERS is shown as unavailable. See [multi-driver review](docs/MULTI_DRIVER_REVIEW.md) for limits and validation.
+Press **Escape** to dismiss a selector or close review. The review key defaults to F6 and can be changed to F6–F12 in the addon settings. Older profiles may retain F8.
+
+**The recorder retains up to 78 detailed completed laps per driver**, plus the active lap, for up to 22 cars. Later laps show **No trace** and retain timing. Very long layouts may lower the per-driver quota to stay within the 192 MiB recorder budget. F6 displays the session quota. Slip and aero data remain player-only; restricted opponent ERS is shown as unavailable. See [multi-driver review](docs/MULTI_DRIVER_REVIEW.md) for limits and validation.
 
 Recorded laps stay in memory only. Exiting the game or a session reset clears them. A detected rewind preserves earlier laps and the affected lap’s prefix, discarding the abandoned suffix and later laps. There is no save or export feature. See the [full user guide](docs/INSTALL.md#review-and-compare-laps) for controls and recording limits.
 
@@ -92,4 +88,4 @@ The live HUD is hidden in garage/paused/unknown contexts by default to avoid cov
 
 Review closes when resuming on track. Held controls do not block paused review. Paused access cannot distinguish ordinary pause from replay/flashback; close F6 before using flashback controls. The reported stuck-throttle behaviour still requires in-game verification; this addon does not write vehicle inputs.
 
-F6 also includes Speed/Gear, ERS, per-wheel Slip and Aero Height pages, with dashed S2/S3 boundaries. The live HUD shows the reported front-wheel steering angle in degrees. See [extended telemetry](docs/EXTENDED_TELEMETRY.md) for units, 16 m resolution and validation limits.
+F6 also includes Inputs, Gear, ERS, Wheel slip and Aero height pages, with dashed S2/S3 boundaries. The live HUD shows the reported front-wheel steering angle in degrees. See [extended telemetry](docs/EXTENDED_TELEMETRY.md) for units, 16 m resolution and validation limits.
