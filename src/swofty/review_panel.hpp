@@ -6,10 +6,10 @@
 namespace input_trace::review {
 // RRGGBBAA palette shared by every review control and trace.
 struct Theme {
-    static constexpr std::uint32_t background=0x101216fa, surface=0x1b2027ff,
+    static constexpr std::uint32_t background=0x191c20f5, surface=0x202327fa,
         control=0x20262eff, hover=0x303944ff, border=0x515a65ff,
         muted=0xaeb7c2ff, foreground=0xf2f4f7ff,
-        x=0x46d9efff, y=0xffbd59ff, grid=0xffffff20;
+        x=0x23dceaff, y=0xffbd59ff, grid=0xffffff20;
 };
 class Panel {
 public:
@@ -61,119 +61,72 @@ public:
             return click&&inside(x,y,w,32);
         };
         rect(0,0,1800,940,Theme::background);
-        rect(12,48,568,788,Theme::surface);
-        rect(592,48,1188,48,Theme::surface);
-        rect(588,48,1,854,Theme::border);
-        rect(12,44,1768,1,Theme::border);
-        rect(12,898,1768,1,Theme::border);
-        ov->text(paint,ox+20*scale,oy+10*scale,26*scale,Theme::foreground,"LAP REVIEW");
-        text(220,16,"F125 INPUT OVERLAY",Theme::muted);
-        if(button(1670,12,110,"Close") && dropdown_<0) { close(ov); return; }
-        const bool list_was_open=dropdown_>=0;
-        bool driver_clicked=false;
-        char driver_label[80];
-        auto driver_button=[&](int side,float x,unsigned selected) {
-            std::snprintf(driver_label,sizeof driver_label,"%c v %02u %.16s",side?'Y':'X',selected+1,r.driver_name(selected));
-            if(button(x,52,270,driver_label,side?Theme::y:Theme::x)) {
-                driver_clicked=true;dropdown_=dropdown_==side?-1:side;driver_scroll_=0;dragging_=false;
-                for(unsigned n=0;n<r.driver_count();++n) if(r.driver_index(n)==selected)
-                    driver_scroll_=std::min(int(n),std::max(0,int(r.driver_count())-8));
+        rect(0,0,1800,1,Theme::border);
+        rect(20,54,1760,1,Theme::border);
+        rect(20,112,1760,1,Theme::border);
+        rect(20,878,1760,1,Theme::border);
+        char key_label[12];
+        std::snprintf(key_label,sizeof key_label,"F%d",hotkey-0x6f);
+        rect(20,10,62,32,Theme::border);rect(21,11,60,30,Theme::control);
+        text(30,14,key_label);
+        ov->text(paint,ox+96*scale,oy+6*scale,30*scale,Theme::foreground,"Lap review");
+        const bool popup_was_open=dropdown_>=0;
+        const bool pressed=click;
+        if(popup_was_open) click=false;
+        if(button(1670,12,110,"Close")) {close(ov);return;}
+        const char* pages[]={"Speed","Inputs","Gear","ERS","Wheel slip","Aero height"};
+        for(int i=0;i<6;++i) {
+            const float tx=20+i*144.f;
+            if(button(tx,68,138,pages[i],i==page_?Theme::foreground:Theme::border)) {
+                page_=i;
             }
-        };
-        driver_button(0,20,xd_);driver_button(1,300,yd_);
-        const bool selecting_driver=list_was_open || dropdown_>=0;
-        if(dropdown_>=0) {
-            if(driver_clicked) click=false;
-            const int count=int(r.driver_count());
-            const int last=std::max(0,count-8);
-            driver_scroll_=std::clamp(driver_scroll_,0,last);
-            if(in.wheel && inside(12,88,558,430)) driver_scroll_=std::clamp(driver_scroll_-(in.wheel>0?3:-3),0,last);
-            rect(12,88,558,430,Theme::surface);
-            text(20,98,dropdown_?"Select Y driver":"Select X driver");
-            if(button(280,92,135,"Previous")) driver_scroll_=std::max(0,driver_scroll_-8);
-            if(button(430,92,135,"Next")) driver_scroll_=std::min(last,driver_scroll_+8);
-            for(int row=0;row<8 && driver_scroll_+row<count;++row) {
-                const unsigned car=r.driver_index(unsigned(driver_scroll_+row));
-                const float y=138+row*46.f;
-                const unsigned selected=dropdown_?yd_:xd_;
-                const auto accent=dropdown_?Theme::y:Theme::x;
-                rect(20,y,540,42,car==selected?accent:Theme::border);
-                rect(21,y+1,538,40,inside(20,y,540,42)?Theme::hover:Theme::surface);
-                std::snprintf(driver_label,sizeof driver_label,"%s%02u  %.32s",car==selected?"> ":"  ",car+1,r.driver_name(car));
-                ov->text(paint,ox+28*scale,oy+(y+10)*scale,16*scale,0xffffffff,driver_label);
-                if(click && inside(20,y,540,42)) {
-                    if(dropdown_==0) {if(xd_!=car) x_=-1;xd_=car;browse_y_=false;}
-                    else {if(yd_!=car) y_=-1;yd_=car;browse_y_=true;}
-                    scroll_=0;dropdown_=-1;break;
-                }
-            }
-            if(count>8) {
-                rect(566,138,3,364,Theme::control);
-                const float thumb=364.f*8/count;
-                rect(566,138+(364-thumb)*driver_scroll_/last,3,thumb,Theme::muted);
-            }
-            text(20,540,"Choose a driver, then select a lap.",Theme::muted);
-            if(click && !inside(12,88,558,430) && !driver_clicked) dropdown_=-1;
-        }
-        // Dropdown gestures never activate controls or zoom underneath the list.
-        if(selecting_driver) {click=false;in.wheel=0;dragging_=false;}
-        if(!selecting_driver) {
-        if(button(20,92,240,browse_y_?"Laps: Y driver":"Laps: X driver")) {browse_y_=!browse_y_;scroll_=0;}
-        const unsigned browsed=browse_y_?yd_:xd_;
-        const auto& list=r.driver(browsed);
-        if(button(280,92,135,"Previous")) scroll_=std::max(0,scroll_-12);
-        if(button(430,92,135,"Next")) scroll_=std::min(std::max(0,int(list.size())-12),scroll_+12);
-        scroll_=std::clamp(scroll_,0,std::max(0,int(list.size())-1));
-        if(in.wheel && inside(0,130,580,630)) scroll_=std::clamp(scroll_-int(in.wheel)*3,0,std::max(0,int(list.size())-12));
-        for(int row=0;row<12 && std::size_t(scroll_+row)<list.size();++row) {
-            int i=scroll_+row; const auto& l=list.lap(std::size_t(i)); float yy=138+row*52.f;
-            const bool isx=xd_==browsed && x_==i,isy=yd_==browsed && y_==i;
-            char label[96];
-            rect(12,yy-5,555,48,(isx || isy)?Theme::hover:Theme::control);
-            if(l.time_ms) std::snprintf(label,sizeof label,"Lap %u   %u:%02u.%03u",l.number,l.time_ms/60000,(l.time_ms/1000)%60,l.time_ms%1000);
-            else std::snprintf(label,sizeof label,"Lap %u   time unknown",l.number);
-            text(20,yy,label,isx?Theme::x:isy?Theme::y:Theme::foreground);
-            std::snprintf(label,sizeof label,"%s%s%s",l.invalid?"INVALID ":"",l.partial?"PARTIAL ":"",l.limited?"NO TRACE":l.out?"OUT LAP":l.in?"IN LAP":"");
-            ov->text(paint,ox+20*scale,oy+(yy+23)*scale,14*scale,Theme::muted,label);
-            if(button(435,yy-3,52,isx?"X *":"X",isx?Theme::x:Theme::border)) { xd_=browsed;x_=i; }
-            if(button(500,yy-3,52,isy?"Y *":"Y",isy?Theme::y:Theme::border)) { yd_=browsed;y_=i; }
-        }
-        if(!list.size()) text(20,160,!r.recording()?"Recording disabled.":!r.session_ready()?"Waiting for UDP session metadata.":"No completed laps for this driver yet.");
+            if(page_==i) rect(tx,97,138,3,Theme::foreground);
         }
         const auto& rx=r.driver(xd_);const auto& ry=r.driver(yd_);
-        if(button(600,62,180,"Clear comparison")) { y_=-1; }
-        if(button(965,62,200,split_?"View: separate":"View: overlay")) split_=!split_;
-        if(button(800,62,140,"Reset view") || view_end_<=view_begin_ || view_end_>r.length()) { view_begin_=0; view_end_=r.length(); }
         for(int side=0;side<2;++side) {
             const auto& driver=side?ry:rx;
             const int selected=side?y_:x_;
-            const Lap* lap=selected>=0 && std::size_t(selected)<driver.size()?&driver.lap(selected):nullptr;
-            char selection[160];
-            const auto name=r.driver_name(side?yd_:xd_);
-            if(lap) std::snprintf(selection,sizeof selection,"%c: %.16s / lap %u",side?'Y':'X',name,lap->number);
-            else std::snprintf(selection,sizeof selection,"%c: %.16s / no lap",side?'Y':'X',name);
-            text(1200,52+24.f*side,selection,side?Theme::y:Theme::x);
-            const unsigned ms=lap?lap->time_ms:0;
-            char timing[24];
-            if(ms) std::snprintf(timing,sizeof timing,"%u:%02u.%03u",ms/60000,(ms/1000)%60,ms%1000);
-            else std::snprintf(timing,sizeof timing,"--:--.---");
-            text(1650,52+24.f*side,timing,side?Theme::y:Theme::x);
+            const auto car=side?yd_:xd_;
+            const float x=side?1348:908;
+            const auto colour=side?Theme::y:Theme::x;
+            char label[96];
+            if(selected>=0 && std::size_t(selected)<driver.size())
+                std::snprintf(label,sizeof label,"%c: %.20s / lap %u",side?'Y':'X',r.driver_name(car),driver.lap(selected).number);
+            else std::snprintf(label,sizeof label,"%c: %.20s / no lap",side?'Y':'X',r.driver_name(car));
+            if(selected>=0 && std::size_t(selected)<driver.size()) {
+                const auto ms=driver.lap(selected).time_ms;
+                char time[40];
+                if(ms) std::snprintf(time,sizeof time,"%c lap time   %u:%02u.%03u",side?'Y':'X',ms/60000,(ms/1000)%60,ms%1000);
+                else std::snprintf(time,sizeof time,"%c lap time   --:--.---",side?'Y':'X');
+                text(x,16,time,colour);
+            }
+            rect(x,64,428,40,Theme::border);
+            rect(x+1,65,426,38,inside(x,64,428,40)?Theme::hover:Theme::control);
+            rect(x+12,82,30,4,colour);text(x+52,72,label);text(x+400,72,"v",Theme::muted);
+            if(pressed && inside(x,64,428,40)) {
+                dropdown_=dropdown_==side?-1:side;
+                choosing_driver_=false;scroll_=std::max(0,selected-5);dragging_=false;
+            }
         }
-        const char* pages[]={"Pedals","Speed / Gear","ERS","Wheel slip","Aero height"};
-        for(int i=0;i<5;++i) {
-            const float tx=600+i*230.f;
-            if(button(tx,104,220,pages[i])) {page_=i;}
-            if(page_==i) rect(tx,134,220,3,Theme::x);
-        }
-        if(page_==3 && button(20,770,250,wheel_names_[wheel_])) {wheel_=(wheel_+1)%4;}
+        const bool modal=popup_was_open || dropdown_>=0;
+        const auto menu_wheel=in.wheel;
+        if(modal) {click=false;in.wheel=0;dragging_=false;}
+        if(button(1190,890,180,"Clear comparison")) {y_=-1;}
+        if(button(1390,890,150,"Reset view")) {view_begin_=0;view_end_=r.length();}
+        if(page_!=0 && button(1560,890,220,split_?"View: separate":"View: overlay")) split_=!split_;
+        if(view_end_<=view_begin_ || view_end_>r.length()) {view_begin_=0;view_end_=r.length();}
+        if(page_==4 && button(930,890,250,wheel_names_[wheel_])) {wheel_=(wheel_+1)%4;}
         int channel0=-1,channel1=-1;
-        const char* title0="THROTTLE (%)",*title1="BRAKE (%)";
-        if(page_==1) {channel0=0;channel1=1;title0="SPEED (km/h)";title1="GEAR (-1 reverse, 0 neutral)";}
-        if(page_==2) {channel0=2;channel1=3;title0="MGU-K POWER (kW)";title1="ENERGY DEPLOYED THIS LAP (MJ)";}
-        if(page_==3) {channel0=4+wheel_;channel1=8+wheel_;title0="WHEEL SLIP RATIO (signed)";title1="WHEEL SLIP ANGLE (raw)";}
-        if(page_==4) {channel0=12;channel1=13;title0="FRONT PLANK HEIGHT (raw)";title1="REAR PLANK HEIGHT (raw)";}
-        const float gx=620,gw=1130,gy=170,gh=260,gy2=510;
-        bool over=inside(gx,gy,gw,gy2+gh-gy);
+        const bool speed=page_==0, pedals=page_==1;
+        const bool separate=split_ && !speed;
+        const char* title0="Throttle (%)",*title1="Brake (%)";
+        if(speed) {title0="Speed (km/h)";title1="Speed difference (X - Y, km/h)";}
+        if(page_==2) {channel0=0;channel1=1;title0="Speed (km/h)";title1="Gear (-1 reverse, 0 neutral)";}
+        if(page_==3) {channel0=2;channel1=3;title0="MGU-K power (kW)";title1="Energy deployed this lap (MJ)";}
+        if(page_==4) {channel0=4+wheel_;channel1=8+wheel_;title0="Wheel slip ratio (signed)";title1="Wheel slip angle (raw)";}
+        if(page_==5) {channel0=12;channel1=13;title0="Front plank height (raw)";title1="Rear plank height (raw)";}
+        const float gx=90,gw=1660,gy=180,gh=speed?360:230,gy2=speed?630:520,lower_h=speed?140:250;
+        const bool over=!modal && (inside(gx,gy,gw,gh) || inside(gx,gy2,gw,lower_h));
         float fraction=std::clamp((mx-gx)/gw,0.f,1.f);
         if(in.wheel && over && r.length()>0) {
             float span=view_end_-view_begin_, centre=view_begin_+fraction*span;
@@ -187,47 +140,60 @@ public:
             view_begin_=std::clamp(drag_begin_-(mx-drag_x_)/gw*span,0.f,std::max(0.f,r.length()-span));
             view_end_=view_begin_+span;
         }
-        const PlotView view{generation_,xd_,yd_,x_,y_,channel0,channel1,view_begin_,view_end_};
+        const PlotView view{generation_,xd_,yd_,x_,y_,page_,channel0,channel1,view_begin_,view_end_};
         if(view!=plotted_) {
             const PerfProbes::Scope rebuild_timing(perf, perf.rebuild);
-            plot_.build(rx,x_,ry,y_,view_begin_,view_end_,channel0,channel1);
+            if(speed) {
+                plot_.build_speed(rx,x_,ry,y_,view_begin_,view_end_);
+                const float step=tick_step(plot_.high[0]/7);
+                speed_intervals_=std::max(1,int(std::ceil(plot_.high[0]/step)));
+                plot_.high[0]=speed_intervals_*step;
+                plot_.high[1]=2*tick_step(plot_.high[1]/2);
+                plot_.low[1]=-plot_.high[1];
+                paired_speed_=std::any_of(std::begin(plot_.series[1]),std::end(plot_.series[1]),
+                    [](const Column& c){return c.valid;});
+            }
+            else plot_.build(rx,x_,ry,y_,view_begin_,view_end_,channel0,channel1);
             plotted_=view;
         }
-        for(float top:{gy,gy2}) rect(gx-16,top-30,gw+32,gh+56,Theme::surface);
-        for(unsigned s=0;s<4;++s) {
-            if(s>=2 && !split_) continue;
-            float top=(s%2?gy2:gy)+(split_ && s>=2?gh/2+12:0);
-            float lane=split_?gh/2-12:gh;
-            rect(gx,top,gw,lane,Theme::surface);
-            if(split_) text(gx-30,top,s<2?"X":"Y",s<2?Theme::x:Theme::y);
+        auto height=[&](unsigned channel){return channel?lower_h:gh;};
+        auto lane_top=[&](unsigned series){
+            const unsigned channel=series%2;
+            return (channel?gy2:gy)+(separate && series>=2?height(channel)/2+12:0);
+        };
+        auto lane_height=[&](unsigned channel){return separate?height(channel)/2-12:height(channel);};
+        for(unsigned channel=0;channel<2;++channel) {
+            const float top=channel?gy2:gy;
+            rect(20,top-44,1760,height(channel)+80,Theme::surface);
+            text(32,top-36,channel?title1:title0);
+        }
+        for(unsigned s=0;s<(separate?4u:2u);++s) {
             const unsigned channel=s%2;
+            const float top=lane_top(s),lane=lane_height(channel);
+            if(separate) text(gx-65,top+lane/2,s<2?"X":"Y",s<2?Theme::x:Theme::y);
             const float range=plot_.high[channel]-plot_.low[channel];
-            for(int tick=0;tick<3;++tick) {
-                float value=plot_.high[channel]-range*tick/2;
-                if(page_==1 && channel==1) value=std::round(value);
+            const int intervals=speed?(channel?4:speed_intervals_):2;
+            for(int tick=0;tick<=intervals;++tick) {
+                float value=plot_.high[channel]-range*tick/intervals;
+                if(page_==2 && channel==1) value=std::round(value);
                 const float y=top+(plot_.high[channel]-value)/range*lane;
-                ov->line(paint,ox+gx*scale,oy+y*scale,ox+(gx+gw)*scale,oy+y*scale,scale,Theme::grid);
+                const auto colour=speed && channel && tick==intervals/2?Theme::muted:Theme::grid;
+                ov->line(paint,ox+gx*scale,oy+y*scale,ox+(gx+gw)*scale,oy+y*scale,scale,colour);
                 char label[24];
-                if(page_==0) std::snprintf(label,sizeof label,"%.0f%%",value*100);
+                if(pedals) std::snprintf(label,sizeof label,"%.0f%%",value*100);
+                else if(speed) std::snprintf(label,sizeof label,channel && value>0?"+%.0f":"%.0f",value);
                 else std::snprintf(label,sizeof label,"%.6g",value);
-                ov->text(paint,ox+(gx+4)*scale,oy+(y+(tick==2?-16:3))*scale,13*scale,Theme::muted,label);
+                ov->text(paint,ox+(gx-48)*scale,oy+(y-8)*scale,14*scale,Theme::muted,label);
             }
         }
-        char axis[128];
         auto norm=[&](float value,unsigned channel) {return std::clamp((value-plot_.low[channel])/(plot_.high[channel]-plot_.low[channel]),0.f,1.f);};
-        for(unsigned c=0;c<2;++c) {
-            float factor=page_==0?100.f:1.f;
-            std::snprintf(axis,sizeof axis,"%s   %.6g to %.6g",c?title1:title0,plot_.low[c]*factor,plot_.high[c]*factor);
-            text(gx,(c?gy2:gy)-28,axis);
-        }
         // At most 4 * 176 * 2 lines = 8,448 trace vertices. Same bounded
         // pool and no allocation; cache rebuilt only on selection/view changes.
         for(unsigned s=0;s<4;++s) for(unsigned c=0;c<Plot::columns;++c) {
             const auto& v=plot_.series[s][c];
             if(!v.valid) continue;
-            const auto colour=s<2?Theme::x:Theme::y;
-            float top=(s%2?gy2:gy)+(split_ && s>=2?gh/2+12:0);
-            float lane=split_?gh/2-12:gh;
+            const auto colour=speed && s==1?Theme::foreground:s<2?Theme::x:Theme::y;
+            const float top=lane_top(s),lane=lane_height(s%2);
             float xx=gx+gw*(float(c)+.5f)/Plot::columns;
             if(v.previous>=0 && !v.broken) {
                 const auto& prev=plot_.series[s][v.previous];
@@ -254,73 +220,166 @@ public:
             float distance=r.sector(sector);
             if(distance<=0 || distance<view_begin_ || distance>view_end_) continue;
             float xx=gx+gw*(distance-view_begin_)/(view_end_-view_begin_);
-            for(float top:{gy,gy2}) for(float dy=0;dy<gh;dy+=16)
-                ov->line(paint,ox+xx*scale,oy+(top+dy)*scale,ox+xx*scale,oy+(top+std::min(dy+8,gh))*scale,scale,0xffffff80);
+            for(float top:{gy,gy2}) for(float dy=0;dy<(top==gy?gh:lower_h);dy+=16)
+                ov->line(paint,ox+xx*scale,oy+(top+dy)*scale,ox+xx*scale,oy+(top+std::min(dy+8,top==gy?gh:lower_h))*scale,scale,0xffffff80);
             text(xx+4,gy+4,sector?"S3":"S2");
         }
         char info[200];
         for(int tick=0;tick<=4;++tick) {
             const float xx=gx+gw*float(tick)/4;
-            std::snprintf(info,sizeof info,"%.0f m",view_begin_+(view_end_-view_begin_)*float(tick)/4);
-            ov->text(paint,ox+(xx-(tick==4?65:0))*scale,oy+(gy2+gh+8)*scale,14*scale,Theme::muted,info);
+            const float distance=view_begin_+(view_end_-view_begin_)*float(tick)/4;
+            std::snprintf(info,sizeof info,"%.0f m",distance);
+            for(float top:{gy,gy2}) {
+                const float h=top==gy?gh:lower_h;
+                ov->line(paint,ox+xx*scale,oy+top*scale,ox+xx*scale,oy+(top+h)*scale,scale,Theme::grid);
+                ov->text(paint,ox+(xx-(tick==4?65:0))*scale,oy+(top+h+8)*scale,14*scale,Theme::muted,info);
+            }
         }
-        std::snprintf(info,sizeof info,"%.0f - %.0f m | wheel: zoom  drag: pan | %s",view_begin_,view_end_,page_==0?"2 m bins":"16 m min/max bins"); text(gx,810,info);
+        if(speed && !paired_speed_) {
+            const char* hint=x_<0 || y_<0?"Choose two laps to compare speeds.":"No shared speed coverage in this range.";
+            text(gx+70,gy2+12,hint,Theme::muted);
+        }
         if(over) {
             for(float top:{gy,gy2}) ov->line(paint,ox+(gx+fraction*gw)*scale,oy+top*scale,
-                ox+(gx+fraction*gw)*scale,oy+(top+gh)*scale,scale,0xffffff70);
+                ox+(gx+fraction*gw)*scale,oy+(top+(top==gy?gh:lower_h))*scale,scale,0xffffff90);
             float d=view_begin_+fraction*(view_end_-view_begin_);
-            auto bi=std::size_t(std::max(0.f,d/2));
-            for(int which=0;which<2;++which) {
-                const auto& selected=which?ry:rx;
-                int sel=which?y_:x_;
-                if(page_==0) {
-                    const auto b=sel>=0 && std::size_t(sel)<selected.size()?selected.bin(selected.lap(std::size_t(sel)),bi):std::nullopt;
-                    if(b) std::snprintf(info,sizeof info,"%c @ %.0f m: throttle %.0f-%.0f%%  brake %.0f-%.0f%%",which?'Y':'X',d,b->throttle_min*100,b->throttle_max*100,b->brake_min*100,b->brake_max*100);
-                    else std::snprintf(info,sizeof info,"%c @ %.0f m: -- (no coverage)",which?'Y':'X',d);
-                } else {
-                    const auto a=sel>=0 && std::size_t(sel)<selected.size()?selected.extra(selected.lap(std::size_t(sel)),unsigned(channel0),unsigned(d/16)):std::nullopt;
-                    const auto b=sel>=0 && std::size_t(sel)<selected.size()?selected.extra(selected.lap(std::size_t(sel)),unsigned(channel1),unsigned(d/16)):std::nullopt;
-                    char av[48]="--",bv[48]="--";
-                    if(a) std::snprintf(av,sizeof av,"%.4f to %.4f",a->lo,a->hi);
-                    if(b) std::snprintf(bv,sizeof bv,"%.4f to %.4f",b->lo,b->hi);
-                    std::snprintf(info,sizeof info,"%c @ %.0f m: upper %s | lower %s",which?'Y':'X',d,av,bv);
+            if(speed) {
+                std::snprintf(info,sizeof info,"%.0f m",d);
+                text(gx+350,816,info,Theme::foreground);
+                const auto bin=unsigned(d/16);
+                const auto x=x_>=0 && std::size_t(x_)<rx.size()?rx.extra(rx.lap(x_),0,bin):std::nullopt;
+                const auto y=y_>=0 && std::size_t(y_)<ry.size()?ry.extra(ry.lap(y_),0,bin):std::nullopt;
+                const float cursor=gx+fraction*gw;
+                const float tooltip=cursor+174<=gx+gw?cursor+8:cursor-166;
+                auto readout=[&](float top,const char* label,std::uint32_t colour) {
+                    rect(tooltip,top,158,28,Theme::control);
+                    text(tooltip+8,top+2,label,colour);
+                };
+                if(x) std::snprintf(info,sizeof info,"X  %.0f km/h",x->hi);
+                else std::snprintf(info,sizeof info,"X  --");
+                readout(gy+12,info,Theme::x);
+                if(y) std::snprintf(info,sizeof info,"Y  %.0f km/h",y->hi);
+                else std::snprintf(info,sizeof info,"Y  --");
+                readout(gy+40,info,Theme::y);
+                if(x && y) std::snprintf(info,sizeof info,"%+.0f km/h",x->hi-y->hi);
+                else std::snprintf(info,sizeof info,"--");
+                readout(gy2+8,info,Theme::foreground);
+            } else {
+                auto bi=std::size_t(std::max(0.f,d/2));
+                for(int which=0;which<2;++which) {
+                    const auto& selected=which?ry:rx;
+                    int sel=which?y_:x_;
+                    if(pedals) {
+                        const auto b=sel>=0 && std::size_t(sel)<selected.size()?selected.bin(selected.lap(std::size_t(sel)),bi):std::nullopt;
+                        if(b) std::snprintf(info,sizeof info,"%c @ %.0f m: throttle %.0f-%.0f%%  brake %.0f-%.0f%%",which?'Y':'X',d,b->throttle_min*100,b->throttle_max*100,b->brake_min*100,b->brake_max*100);
+                        else std::snprintf(info,sizeof info,"%c @ %.0f m: -- (no coverage)",which?'Y':'X',d);
+                    } else {
+                        const auto a=sel>=0 && std::size_t(sel)<selected.size()?selected.extra(selected.lap(std::size_t(sel)),unsigned(channel0),unsigned(d/16)):std::nullopt;
+                        const auto b=sel>=0 && std::size_t(sel)<selected.size()?selected.extra(selected.lap(std::size_t(sel)),unsigned(channel1),unsigned(d/16)):std::nullopt;
+                        char av[48]="--",bv[48]="--";
+                        if(a) std::snprintf(av,sizeof av,"%.4f to %.4f",a->lo,a->hi);
+                        if(b) std::snprintf(bv,sizeof bv,"%.4f to %.4f",b->lo,b->hi);
+                        std::snprintf(info,sizeof info,"%c @ %.0f m: upper %s | lower %s",which?'Y':'X',d,av,bv);
+                    }
+                    text(gx,810+which*26.f,info,which?Theme::y:Theme::x);
                 }
-                text(gx,850+which*28.f,info,which?Theme::y:Theme::x);
             }
         }
-        for(unsigned which=0;which<2;++which) {
-            const char* hint=r.driver_hint(which?yd_:xd_,page_);
+        const int hint_page=speed?1:page_==1?0:page_-1;
+        for(unsigned side=0;side<2;++side) {
+            const char* hint=r.driver_hint(side?yd_:xd_,hint_page);
             if(*hint) {
-                char note[128];std::snprintf(note,sizeof note,"%c: %s",which?'Y':'X',hint);
-                ov->text(paint,ox+20*scale,oy+(808+which*18)*scale,14*scale,Theme::muted,note);
+                char note[128];std::snprintf(note,sizeof note,"%c: %s",side?'Y':'X',hint);
+                text(920,812+side*24.f,note,Theme::muted);
             }
         }
-        text(20,850,"Garage or paused session",Theme::muted);
-        text(20,878,"Controllers/wheels still reach the game.",Theme::muted);
         char shortcut[48];
         std::snprintf(shortcut,sizeof shortcut,"F%d / Esc  Close review",hotkey-0x6f);
-        text(20,910,shortcut,Theme::foreground);
-        char capacity[96];
-        std::snprintf(capacity,sizeof capacity,"%u detailed laps per driver; later laps: timing only.",
-                      r.detailed_lap_capacity());
-        if(r.session_ready()) text(620,910,r.metadata_limit()?"Lap metadata limit reached.":capacity,Theme::muted);
+        text(20,894,shortcut,Theme::muted);
+        text(315,894,"Wheel to zoom   Drag to pan",Theme::muted);
+        if(page_!=4) text(610,894,"Controllers/wheels still reach the game.",Theme::muted);
+        if(speed) text(32,816,"Peak speed per 16 m bin",Theme::muted);
+        if(dropdown_>=0) {
+            // Draw the selector last so it owns all pointer input above the plots.
+            const int side=dropdown_;
+            const unsigned car=side?yd_:xd_;
+            const auto& driver=r.driver(car);
+            const int chosen=side?y_:x_;
+            const int count=choosing_driver_?int(r.driver_count()):int(driver.size());
+            constexpr int rows=12;
+            const int last=std::max(0,count-rows);
+            scroll_=std::clamp(scroll_,0,last);
+            rect(12,126,565,734,Theme::border);
+            rect(13,127,563,732,Theme::surface);
+            if(menu_wheel && inside(12,126,565,734)) scroll_=std::clamp(scroll_-(menu_wheel>0?3:-3),0,last);
+            click=pressed && popup_was_open;
+            if(button(20,145,235,choosing_driver_?"Back to laps":"Change driver")) {
+                choosing_driver_=!choosing_driver_;
+                scroll_=0;
+                if(choosing_driver_) for(unsigned i=0;i<r.driver_count();++i) {
+                    if(r.driver_index(i)==car) {scroll_=std::clamp(int(i)-5,0,std::max(0,int(r.driver_count())-rows));break;}
+                }
+                return;
+            }
+            if(button(285,145,125,"Previous")) scroll_=std::max(0,scroll_-rows);
+            if(button(430,145,125,"Next")) scroll_=std::min(last,scroll_+rows);
+            for(int row=0;row<rows && scroll_+row<count;++row) {
+                const int i=scroll_+row;
+                const float yy=200+row*48.f;
+                char label[112];
+                const auto option=choosing_driver_?r.driver_index(unsigned(i)):car;
+                const bool selected=choosing_driver_?car==option:i==chosen;
+                if(choosing_driver_) std::snprintf(label,sizeof label,"%02u  %.32s",option+1,r.driver_name(option));
+                else {
+                    const auto& lap=driver.lap(i);
+                    char time[24]="Time unknown";
+                    if(lap.time_ms) std::snprintf(time,sizeof time,"%u:%02u.%03u",lap.time_ms/60000,(lap.time_ms/1000)%60,lap.time_ms%1000);
+                    std::snprintf(label,sizeof label,"Lap %u   %s   %s%s%s",lap.number,time,
+                        lap.invalid?"Invalid ":"",lap.partial?"Partial ":"",lap.limited?"No trace":lap.out?"Out lap":lap.in?"In lap":"");
+                }
+                if(button(20,yy,535,label,selected?(side?Theme::y:Theme::x):Theme::border)) {
+                    if(choosing_driver_) {
+                        if(side) {if(yd_!=option) y_=-1;yd_=option;}
+                        else {if(xd_!=option) x_=-1;xd_=option;}
+                        choosing_driver_=false;scroll_=0;
+                    } else {
+                        if(side) y_=i;else x_=i;
+                        dropdown_=-1;
+                    }
+                    break;
+                }
+            }
+            if(!count) text(20,205,!r.recording()?"Recording disabled.":!r.session_ready()?"Waiting for session data.":"No completed laps for this driver.",Theme::muted);
+            char capacity[110];
+            std::snprintf(capacity,sizeof capacity,"%u detailed laps per driver; later laps: timing only.",r.detailed_lap_capacity());
+            if(r.session_ready()) text(20,818,r.metadata_limit()?"Lap metadata limit reached.":capacity,Theme::muted);
+            if(click && !inside(12,126,565,734) && !inside(908,64,868,40)) dropdown_=-1;
+        }
     }
 private:
+    static float tick_step(float desired) {
+        const float unit=std::pow(10.f,std::floor(std::log10(std::max(1.f,desired))));
+        if(desired<=unit) return unit;
+        if(desired<=2*unit) return 2*unit;
+        if(desired<=5*unit) return 5*unit;
+        return 10*unit;
+    }
     static bool key(const SwoftyInput& i,int vk) { return vk>0 && vk<256 && (i.keys_pressed[vk/8]&(1u<<(vk%8))); }
     static constexpr const char* wheel_names_[4]={"Wheel: rear left","Wheel: rear right","Wheel: front left","Wheel: front right"};
-    int page_{},wheel_{},dropdown_{-1},driver_scroll_{};
+    int page_{},wheel_{},dropdown_{-1};
     struct PlotView {
         unsigned generation,driver_x,driver_y;
-        int lap_x,lap_y,channel0,channel1;
+        int lap_x,lap_y,page,channel0,channel1;
         float begin,end;
         bool operator==(const PlotView&) const = default;
     };
     std::optional<PlotView> plotted_;
     Plot plot_{};
     unsigned generation_{},xd_{},yd_{};
-    bool browse_y_{};
+    int speed_intervals_{1};
+    bool choosing_driver_{},paired_speed_{};
     int x_{-1},y_{-1},scroll_{};
     float view_begin_{},view_end_{},drag_x_{},drag_begin_{};
-    bool open_{},dragging_{},split_{true};
+    bool open_{},dragging_{},split_{};
 };
 }

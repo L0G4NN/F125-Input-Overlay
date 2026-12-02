@@ -14,7 +14,7 @@ using namespace input_trace::review;
 namespace {
 constexpr int default_hotkey=117; // Win32 VK_F6
 int bound_hotkey=default_hotkey;
-std::set<std::string> upper_ticks, lower_ticks;
+std::set<std::string> upper_ticks, lower_ticks, labels;
 char rendered_key_hint[64]{}, x_summary[96]{};
 bool opponent_selected=false,unavailable_hint=false,last_driver_visible=false,last_driver_selected=false;
 SwoftyInput input{}; int sectors=0; int glyphs=0; bool amber=false,cyan=false; int focus_calls=0, lines=0, texts=0,rects=0, input_calls=0; bool focused=false; int focus_result=SWOFTY_ASSET_OK;
@@ -28,9 +28,10 @@ void rect(SwoftyPaint*,float,float,float w,float h,uint32_t colour) {
         cyan|=colour==Theme::x;
     }
 }
-void line(SwoftyPaint*,float x,float y,float a,float b,float,uint32_t colour) {if(colour==0xffffff80) ++sectors;if(colour==0xffbd59ff) amber=true;if(colour==Theme::x) cyan=true;if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(a)||!std::isfinite(b))std::abort();++lines;}
+void line(SwoftyPaint*,float x,float y,float a,float b,float,uint32_t colour) {if(colour==0xffffff80) ++sectors;if(colour==Theme::y) amber=true;if(colour==Theme::x) cyan=true;if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(a)||!std::isfinite(b))std::abort();++lines;}
 void text(SwoftyPaint*,float x,float y,float font,uint32_t,const char* str) {
-    if(x==684 && font==13) (y<570?upper_ticks:lower_ticks).insert(str);
+    if(x==102 && font==14) (y<570?upper_ticks:lower_ticks).insert(str);
+    labels.insert(str);
     ++texts;
     glyphs+=int(std::strlen(str));
     if(std::strncmp(str,"X: ",3)==0) std::snprintf(x_summary,sizeof x_summary,"%s",str);
@@ -73,7 +74,7 @@ int main() {
     check(lines<=2060 && texts>0 && std::strcmp(rendered_key_hint,"F6 / Esc  Close review")==0);
     check(!entries[perf.review] && !entries[perf.rebuild] && !exits);
     // Rebuild the visible plot with timing on, then off, then on again.
-    input.x=920; input.y=185; input.pressed=SWOFTY_MOUSE_LEFT; // Switch to Speed / Gear
+    input.x=238; input.y=142; input.pressed=SWOFTY_MOUSE_LEFT; // Switch from Speed to Inputs
     profiling_enabled=true; paint();
     check(entries[perf.review]==1 && entries[perf.rebuild]==1 && exits==2);
     profiling_enabled=false; paint();
@@ -107,36 +108,55 @@ int main() {
     // Losing the allowed context (e.g. resume on track) closes without an input read.
     input={};input.keys_pressed[default_hotkey/8]|=1u<<(default_hotkey%8);paint();check(p.open());
     auto before=input_calls;input={};paint(false);check(!p.open() && !focused && input_calls==before);
-    // Full graphs, all twelve quality-labelled rows and cursor readout must
-    // leave space within Swofty's 16,384-vertex budget (6 per glyph/quad/line).
-    r.reset();auto session=fixture::session();fixture::fp(session,745,300);fixture::fp(session,749,700);r.accept(session,0);unsigned frame=1;float time=0;
+    // Fill the lap picker and plots, then count real draw calls against the
+    // 16,384-vertex budget (six vertices per glyph, quad or line).
+    r.reset();auto session=fixture::session(0,0,6000);fixture::fp(session,745,300);fixture::fp(session,749,700);r.accept(session,0);unsigned frame=1;float time=0;
     for(unsigned lap=1;lap<=13;++lap) {
         time+=.01f;r.accept(fixture::meta(lap,0,frame++,time,3,90000,true),time);
         if(lap==13) break;
-        for(unsigned d=2;d<1000;d+=2) {
+        for(unsigned d=2;d<6000;d+=6) {
             if(d==10) r.transport_gap();
             time+=.01f;
             r.accept(fixture::motion_extra(frame,time,float(d%100)/100),time);
             r.accept(fixture::car_status(frame,time,float(d%100)*1200,float(d)*2500),time);
-            fixture::pair(r,lap,float(d),frame++,time,false,float(d%100)/100,float((d+30)%100)/100);
+            auto telemetry=fixture::pedals(frame,time,float(d%100)/100,float((d+30)%100)/100);
+            const unsigned speed=100+(d*lap)%220;
+            telemetry[29]=speed&255;telemetry[30]=speed>>8;
+            telemetry[44]=1+(d/20)%8;
+            r.accept(fixture::meta(lap,float(d),frame++,time),time);
+            r.accept(telemetry,time);
         }
     }
     input={};input.keys_pressed[default_hotkey/8]|=1u<<(default_hotkey%8);paint();check(p.open());
-    input={};input.x=580;input.y=215;input.pressed=SWOFTY_MOUSE_LEFT;paint(); // Y = first row
-    input={};input.x=1000;input.y=300;lines=rects=glyphs=0;amber=cyan=false;paint();
-    check(amber && cyan && 6*(lines+rects+glyphs)<16384);
-    // Switch to shared-axis view and back without changing the selected laps.
-    input={};input.x=1050;input.y=145;input.pressed=SWOFTY_MOUSE_LEFT;paint();
-    input={};input.x=1000;input.y=300;lines=rects=glyphs=0;amber=cyan=false;paint();
-    check(amber && cyan && 6*(lines+rects+glyphs)<16384);
-    // Exercise every page at full X/Y geometry density, with sectors and cursor.
-    for(int page=0;page<5;++page) {
-        input={};input.x=60+610+page*230;input.y=70+110;input.pressed=SWOFTY_MOUSE_LEFT;paint();
-        input={};input.x=1000;input.y=300;lines=rects=glyphs=sectors=0;amber=cyan=false;
-        upper_ticks.clear();lower_ticks.clear();paint();
-        if(page==1) check(lower_ticks==std::set<std::string>{"-1","4","8"});
-        if(page==4) check(upper_ticks.size()==3 && lower_ticks.size()==3);
-        check(amber && cyan && sectors>0 && 6*(lines+rects+glyphs)<16384);
+    // The mock host uses the production panel offset on a 1920 x 1080 framebuffer.
+    auto click=[&](float x,float y,const auto& draw) {
+        input={};input.x=60+x;input.y=70+y;input.pressed=SWOFTY_MOUSE_LEFT;draw();
+    };
+    auto inspect=[&](float x,float y,const auto& draw) {
+        input={};input.x=60+x;input.y=70+y;
+        labels.clear();upper_ticks.clear();lower_ticks.clear();
+        lines=rects=glyphs=sectors=0;amber=cyan=false;draw();
+        check(6*(lines+rects+glyphs)<16384);
+    };
+    click(1360,72,paint); // open Y's lap picker
+    inspect(50,210,paint);
+    click(40,210,paint);   // first completed lap
+    inspect(900,260,paint);
+    check(amber && cyan);
+    // Exercise every tab, with both cars, sectors and cursor in view.
+    for(int page=0;page<6;++page) {
+        click(30+page*144,72,paint);
+        inspect(900,260,paint);
+        if(page==1) {
+            click(1600,905,paint); // separate driver lanes
+            inspect(900,260,paint);
+            check(amber && cyan);
+            click(1600,905,paint); // back to overlay
+            inspect(900,260,paint);
+        }
+        check(amber && cyan && sectors>0);
+        if(page==2) check(lower_ticks==std::set<std::string>{"-1","4","8"});
+        if(page==5) check(upper_ticks.size()==3 && lower_ticks.size()==3);
     }
     // Drive the real independent driver selectors, then a same-number lap in
     // another car. Input policy remains the same and missing player-only data is explicit.
@@ -151,20 +171,26 @@ int main() {
     Panel cross;
     auto draw_grid=[&]{cross.paint(&api,nullptr,*grid,true,true,bound_hotkey,true);};
     input={};input.keys_pressed[default_hotkey/8]|=1u<<(default_hotkey%8);draw_grid();check(cross.open());
-    input={};input.x=380;input.y=130;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid(); // open Y dropdown
-    input={};input.x=380;input.y=260;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid(); // choose car 2
-    input={};input.x=580;input.y=215;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid(); // Y lap 1
-    input={};lines=rects=glyphs=0;amber=cyan=false;draw_grid();
-    check(opponent_selected && amber && cyan && 6*(lines+rects+glyphs)<16384);
-    // Outside dismissal must not click Clear comparison underneath the popup.
-    input={};input.x=380;input.y=130;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid();
-    input={};input.x=700;input.y=145;input.pressed=SWOFTY_MOUSE_LEFT;opponent_selected=false;draw_grid();
+    click(1360,72,draw_grid);
+    click(40,155,draw_grid); // choose a different Y driver
+    click(40,255,draw_grid); // choose car 2
+    click(40,210,draw_grid); // select its first lap
+    inspect(92,260,draw_grid); // first 16 m bin
+    check(opponent_selected && amber && cyan);
+    check(labels.contains("X  200 km/h") && labels.contains("Y  199 km/h") && labels.contains("+1 km/h"));
+    // At the 500 m cursor neither selected lap has any recorded speed.
+    inspect(920,260,draw_grid);
+    check(labels.contains("X  --") && labels.contains("Y  --") && labels.contains("--"));
+    // Outside dismissal must not activate a different control under the popup.
+    click(1360,72,draw_grid);
+    click(1680,28,draw_grid); // Close
+    inspect(900,260,draw_grid);
     check(opponent_selected && cross.open());
-    input={};input.x=380;input.y=130;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid();
+    click(1360,72,draw_grid);
     input={};input.keys_pressed[27/8]|=1u<<(27%8);draw_grid();check(cross.open());
-    input={};input.x=60+610+3*230;input.y=180;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid();
-    input={};lines=rects=glyphs=0;amber=cyan=false;draw_grid();
-    check(unavailable_hint && cyan && !amber && 6*(lines+rects+glyphs)<16384);
+    click(30+4*144,72,draw_grid);
+    inspect(900,260,draw_grid);
+    check(unavailable_hint && cyan && !amber);
     auto roster=multi_fixture::participants(6,.06f);grid->accept(roster,.06);draw_grid();
     check(cross.open()); // unchanged 5-second roster updates never close or reset the UI
     // A valid global rewind hides an opponent's stale future while its metadata is missing.
@@ -172,17 +198,19 @@ int main() {
     check(!cross.open() && grid->driver(1).size()==0);
     grid->reset();grid->accept(fixture::session(),0);grid->accept(multi_fixture::participants(1,.01f,22),.01);
     input={};input.keys_pressed[default_hotkey/8]|=1u<<(default_hotkey%8);draw_grid();check(cross.open());
-    input={};input.x=380;input.y=130;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid();
-    for(int n=0;n<2;++n) {input={};input.x=530;input.y=175;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid();}
-    input={};lines=rects=glyphs=0;draw_grid();check(last_driver_visible && 6*(lines+rects+glyphs)<16384);
-    input={};input.x=380;input.y=540;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid();
-    check(last_driver_selected); // eighth entry on the final page is car 22
-    // Close lies outside the popup. The first click dismisses only the popup.
-    input={};input.x=380;input.y=130;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid();
-    input={};input.x=1750;input.y=95;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid();
+    click(1360,72,draw_grid);
+    click(40,155,draw_grid);
+    for(int n=0;n<2;++n) click(445,155,draw_grid);
+    inspect(510,320,draw_grid);
+    check(last_driver_visible);
+    click(40,210+48*11,draw_grid);
+    input={};draw_grid();
+    check(last_driver_selected);
+    // First outside click dismisses the picker and preserves focus.
+    click(1680,28,draw_grid);
     check(cross.open() && focused);
-    // Wheel scrolling and Escape dismiss do not change the selected driver.
-    input={};input.x=380;input.y=130;input.pressed=SWOFTY_MOUSE_LEFT;draw_grid();
+    click(1360,72,draw_grid);
+    click(40,155,draw_grid);
     input={};input.x=380;input.y=300;input.wheel=1;draw_grid();
     input={};input.keys_pressed[27/8]|=1u<<(27%8);draw_grid();check(cross.open());
     input={};last_driver_selected=false;draw_grid();check(last_driver_selected);

@@ -1,14 +1,17 @@
 # Extended telemetry review
 
-Open F6 while paused or in a fresh local garage. Choose X/Y laps and a page; the selection, zoom and distance range stay shared. Only the visible page builds/draws graphs. The default view has separate X/Y lanes; the View button switches to shared axes.
+Open F6 while paused or in a fresh local garage. The panel opens on Speed the first time. Choose the X and Y laps from the toolbar. Selections and distance range carry across pages, and only the visible page builds its graphs. The Speed page always overlays X and Y. On the other pages, **View** switches between overlay and separate lanes.
 
 | Page | Upper graph | Lower graph |
 | --- | --- | --- |
-| Pedals | Throttle (%) | Brake (%) |
-| Speed / Gear | Speed (km/h) | Gear: reverse -1, neutral 0, forward 1–8 |
+| Inputs | Throttle (%) | Brake (%) |
+| Speed | Peak speed for each lap (km/h) | Difference in peak speed, X minus Y (km/h) |
+| Gear | Speed (km/h) | Gear (−1 reverse, 0 neutral, 1–8 forward) |
 | ERS | Instantaneous MGU-K power (kW) | Cumulative energy deployed in this lap (MJ) |
 | Wheel slip | Signed slip ratio | Slip angle, raw reported value |
 | Aero height | Front plank-edge height, raw reported value | Rear plank-edge height, raw reported value |
+
+On Speed, each trace follows the highest recorded speed in each 16 m distance bin. The difference is calculated for each matching bin before the display combines bins into columns. For example, peaks of 335 km/h for X and 325 km/h for Y give +10 km/h. The lower graph uses a symmetric scale around zero. Bins without coverage from both laps have no difference value.
 
 The Wheel button cycles rear left, rear right, front left, front right; each wheel's two channels are recorded independently. These are the requested wheel-slip metrics, not an automatic lock-up/understeer diagnosis. Aero height is plank-edge height, not the suspension setup slider.
 
@@ -28,7 +31,7 @@ See [recorder capacity](MULTI_DRIVER_REVIEW.md#memory-and-race-length) for the c
 
 Status/Motion Ex/Telemetry values pair independently with validated Lap Data using exact overall frame IDs, with at most 100 ms source-time and receipt-time separation. An eight-slot fixed pending ring tolerates packet arrival order without borrowing a previous frame's distance. Missing packets are unavailable, never filled with cached values or zero. Completed laps are sealed against late writes so cached plots stay consistent. Channel predecessor links break after gaps; a discontinuity within one bin conservatively hides that bin. Session, identity, disable and flashback resets clear pairing/live steering and invalidate traces using the existing generation policy.
 
-Each visible page aggregates two channels for X/Y into four fixed 176-column arrays. At most 1,408 trace line calls (8,448 vertices) leave room for controls, labels, cursor and sector dashes within the addon's 16,384-vertex test budget. No graphs build/draw while review is closed. The nonblocking socket and 128-datagram-per-paint limit are unchanged; no second socket, worker thread, telemetry upload or game input writes are added.
+Each visible page uses up to four fixed 176-column arrays. At most 1,408 trace line calls (8,448 vertices) leave room for controls, labels, cursor and sector dashes within the addon's 16,384-vertex test budget. No graphs build/draw while review is closed. The nonblocking socket and 128-datagram-per-paint limit are unchanged; no second socket, worker thread, telemetry upload or game input writes are added.
 
 ## Verified format and offsets
 

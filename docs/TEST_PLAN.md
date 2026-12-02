@@ -1,6 +1,6 @@
 # Test plan
 
-Run `bash scripts/test.sh` for the portable decoder, trace, layout, receive gate, recorder and panel checks. The panel test drives F6, both driver selectors and all five review pages with synthetic input. The [full-field validation guide](MULTI_DRIVER_REVIEW.md#validation) includes the long race replay, mutation test and allocation benchmark. [Development](DEVELOPMENT.md) has the Windows build and package commands.
+Run `bash scripts/test.sh` for the portable decoder, trace, layout, receive gate, recorder and panel checks. The panel test drives F6, both driver selectors and all six review pages with synthetic input. The [full-field validation guide](MULTI_DRIVER_REVIEW.md#validation) includes the long race replay, mutation test and allocation benchmark. [Development](DEVELOPMENT.md) has the Windows build and package commands.
 
 ## Manual game matrix
 
@@ -11,6 +11,7 @@ Run on the exact versions recorded in SOURCES.md:
 - Zero, half and full input; simultaneous pedals; constant input for several seconds.
 - Pause/menu, flashback, restart, return to menu and load another session.
 - Telemetry source loss and recovery, including whether UDP must be enabled.
+- On Speed, compare one lap with itself and check the difference stays at zero wherever speed was recorded. Compare two different laps, swap them and check the sign reverses at the same distance. A section missing either lap’s speed should have no difference reading.
 - 1080p and 1440p; resize and DPI scaling; HDR/frame generation if claiming support.
 - Settings changes and persistence after restart.
 - Clean launch with only this addon, then coexistence with another HUD addon.
@@ -48,4 +49,4 @@ Do not release until core tests pass, the pinned native build succeeds, package 
 Record missing matrix coverage as unsupported or untested.
 
 
-Also verify F6 rebinding, late race results, all five pages with a player/AI comparison, and flashback with a held pedal. Use the separate [setup naming matrix](SETUP_NAMING.md#manual-acceptance-matrix) for the reported invisible text.
+Also verify F6 rebinding, late race results, all six pages with a player/AI comparison, and flashback with a held pedal. Use the separate [setup naming matrix](SETUP_NAMING.md#manual-acceptance-matrix) for the reported invisible text.

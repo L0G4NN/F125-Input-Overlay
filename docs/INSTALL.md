@@ -1,12 +1,12 @@
 # Installation and user guide
 
-F1 25 Input Overlay is an experimental Windows x64 addon for offline single-player F1 25. The current source version is 0.5.1. Actual Swofty import and in-game behaviour remain unverified.
+F1 25 Input Overlay is an experimental Windows x64 addon for offline single-player F1 25. The current source version is 0.5.4. Actual Swofty import and in-game behaviour remain unverified.
 
 ## Download and install
 
 1. Close F1 25.
 2. Use Swofty Launcher 1.3.7 or newer and permit its experimental overlay feature. Lap review additionally requires a Swofty core with overlay input v3.
-3. Check [Releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) for a compiled `.swoftyaddon`. For version 0.5.1, the package name is `F125-Input-Overlay-0.5.1.swoftyaddon`. Use the version supplied with your chosen release. GitHub's **Source code** archives do not contain the compiled addon. If no compiled package is available, see [Development](https://github.com/L0G4NN/F125-Input-Overlay/blob/dev/docs/DEVELOPMENT.md) to build one.
+3. Check [Releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) for a compiled `.swoftyaddon`. For version 0.5.4, the package name is `F125-Input-Overlay-0.5.4.swoftyaddon`. Use the version supplied with your chosen release. GitHub's **Source code** archives do not contain the compiled addon. If no compiled package is available, see [Development](https://github.com/L0G4NN/F125-Input-Overlay/blob/dev/docs/DEVELOPMENT.md) to build one.
 4. Import the `.swoftyaddon` from Swofty's **Addons** page or drag it onto the launcher window. Leave it archived.
 5. Enable **F1 25 Input Overlay** in your offline profile and launch the game through Swofty.
 
@@ -56,7 +56,8 @@ The full live panel stays inside the screen. Mouse dragging to reposition it is 
 1. Keep the master toggle and **Record session laps in memory** on. Enable UDP before driving the laps you want to review.
 2. Complete laps, then **pause mid-session**, or return to the garage unpaused.
 3. Keep the game window active and press **F6** or your configured review key.
-4. Open the **X v** and **Y v** dropdowns to select drivers independently. Switch **Laps: X driver / Y driver** to browse either driver, then assign **X** or **Y** beside a completed lap. X is cyan and Y is amber. Each pedal has separate X/Y lanes by default; **View** switches to shared-axis overlay comparisons.
+4. Open either lap selector. Use **Change driver** to browse another participant’s completed laps, then pick a lap. The cyan trace represents X and the amber trace represents Y.
+5. On **Speed**, move the cursor over either graph to compare the two peak speeds recorded in the same 16 m section. The lower graph shows X minus Y in km/h. Positive values favour X and negative values favour Y.
 
 | Control | Action |
 | --- | --- |
@@ -64,12 +65,13 @@ The full live panel stays inside the screen. Mouse dragging to reposition it is 
 | Drag on graphs | Pan |
 | Reset view | Fit the full lap |
 | Clear comparison | Remove Y |
-| Escape | Dismiss the driver list first, otherwise close review |
+| View (other pages) | Switch between overlaid traces and separate X/Y lanes |
+| Escape | Dismiss an open selector first, otherwise close review |
 | Close or configured review key | Close review and release focus |
 
-Graphs use distance in metres. Cursor values show recorded extrema within a 2 m pedal bin or a 16 m extended-channel bin. Gaps indicate missing or unmatched data and are not smoothed over.
+The graphs align by distance around the lap. Pedal data use 2 m sections and extended channels use 16 m sections. The speed difference is available only where both laps have speed coverage.
 
-Lap labels include **INVALID**, **PARTIAL**, **OUT LAP**, **IN LAP** and **NO TRACE**. Partial or incomplete laps may not support a full comparison. **NO TRACE** means timing metadata is retained without detailed pedal data. A final lap can have an unknown time if no authoritative timing transition arrived.
+Lap labels include **Invalid**, **Partial**, **Out lap**, **In lap** and **No trace**. Partial or incomplete laps may not support a full comparison. **No trace** means timing metadata is retained without detailed pedal data. A final lap can have an unknown time if no authoritative timing transition arrived.
 
 The live HUD hides while review is open. Review closes when resuming on track, Alt-Tab, session replacement, master disable or another addon taking focus. Close review before naming a setup or operating flashback controls so the game receives keyboard and mouse input.
 
@@ -79,7 +81,7 @@ Review focus does not block controllers or wheels, and DirectInput wheels may no
 
 - Laps stay in memory only. There is no disk telemetry recording, export or upload.
 - Exiting the game or a session reset clears recordings. Rewinds clear X/Y selections, retain earlier laps and the affected lap prefix, and delete the abandoned suffix and later laps. The boundary bin is discarded; rewritten laps are marked partial.
-- Each of up to 22 drivers retains up to 78 detailed completed laps plus an active lap. The track length determines the space per trace and can reduce the quota equally for all drivers. F6 shows the session quota. Later laps retain timing and show **NO TRACE**, up to 1,024 metadata entries per driver.
+- Each of up to 22 drivers retains up to 78 detailed completed laps plus an active lap. The track length determines the space per trace and can reduce the quota equally for all drivers. F6 shows the session quota. Later laps retain timing and show **No trace**, up to 1,024 metadata entries per driver.
 - The recorder reserves startup backing within a 192 MiB budget. The validated track length determines the storage used by each driver. See [multi-driver review](MULTI_DRIVER_REVIEW.md#memory-and-race-length) for examples.
 - Unknown track IDs and tracks longer than 16,384 m are not recorded.
 

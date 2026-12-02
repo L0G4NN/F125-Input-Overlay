@@ -4,6 +4,10 @@
 
 _No changes yet._
 
+## 0.5.4 — F6 speed comparison
+
+- Open F6 on the Speed page with solid cyan and amber lap traces. The aligned difference graph compares peak speeds in matching 16 m sections. Select either lap from the toolbar and hover to inspect both speeds.
+
 ## 0.5.3 — Performance profiling and long-race improvements
 
 - Draw a continuous held throttle and brake with one line per channel. Keep each input transition, gap and raw sample. F6 reuses its plot while a held drag leaves the view unchanged.

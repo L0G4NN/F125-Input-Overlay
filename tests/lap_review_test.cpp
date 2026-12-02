@@ -35,6 +35,33 @@ int main() {
         q.build(sparse_player,0,-1,10,30);
         check(q.series[0][0].previous==-1,"zoom edge cannot reference offscreen data");
     }
+    {
+        MultiRecorder speeds;const auto& driver=speeds.driver(0);check(speeds.initialize(),"speed recorder init");speeds.accept(session(),0);
+        unsigned frame=0;
+        auto speed=[&](unsigned lap,float distance,unsigned kmh) {
+            ++frame;const float time=float(frame)*.01f;
+            auto packet=pedals(frame,time);
+            packet[29]=kmh&255;packet[30]=kmh>>8;
+            speeds.accept(meta(lap,distance,frame,time),time);speeds.accept(packet,time);
+        };
+        speed(1,0,310);speed(1,4,335);speed(1,16,300);speed(1,32,200);
+        speed(1,48,120);speed(1,64,0);
+        speed(2,0,325);speed(2,16,315);speed(2,48,130);speed(2,64,0);
+        speed(3,0,0);
+        Plot q;q.build_speed(driver,0,driver,1,0,176);
+        check(q.series[0][0].first==335 && q.series[2][0].first==325,"individual bin peaks");
+        check(q.series[1][0].first==10 && q.series[1][16].first==-15,"signed peak differences");
+        check(q.low[0]==0 && q.high[0]==335 && q.low[1]==-15 && q.high[1]==15,"zero-based speed and symmetric delta axes");
+        check(q.series[1][16].previous==0 && !q.series[1][32].valid && q.series[1][48].previous==-1,
+              "missing opponent bin breaks only delta coverage");
+        check(q.series[1][64].valid && q.series[1][64].first==0,"both stopped gives a measured zero");
+        q.build_speed(driver,0,driver,1,0,16384);
+        check(q.series[1][0].lo==-15 && q.series[1][0].hi==10 && q.series[1][0].broken,
+              "screen aggregation retains actual paired differences and gaps");
+        q.build_speed(driver,0,driver,-1,0,176);
+        check(q.series[0][0].valid && !q.series[1][0].valid && !q.series[2][0].valid,
+              "primary lap alone has no difference");
+    }
     // Garage gating expires and is never inferred from silence.
     r.accept(meta(2,10,505,5.05f,0),5.05); check(r.garage(5.1),"fresh garage"); check(!r.garage(6),"stale garage");
     // Exact-frame pairing only; unmatched and delayed values never inherit cached distance.
