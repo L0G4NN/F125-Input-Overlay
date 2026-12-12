@@ -65,7 +65,7 @@ public:
         rect(20,54,1760,1,Theme::border);
         rect(20,112,1760,1,Theme::border);
         rect(20,878,1760,1,Theme::border);
-        char key_label[12];
+        char key_label[16];
         std::snprintf(key_label,sizeof key_label,"F%d",hotkey-0x6f);
         rect(20,10,62,32,Theme::border);rect(21,11,60,30,Theme::control);
         text(30,14,key_label);
@@ -118,9 +118,10 @@ public:
         if(page_==4 && button(930,890,250,wheel_names_[wheel_])) {wheel_=(wheel_+1)%4;}
         int channel0=-1,channel1=-1;
         const bool speed=page_==0, pedals=page_==1;
+        if(speed && button(1560,890,220,timing_?"Show speed diff.":"Show lap delta (s)")) timing_=!timing_;
         const bool separate=split_ && !speed;
         const char* title0="Throttle (%)",*title1="Brake (%)";
-        if(speed) {title0="Speed (km/h)";title1="Speed difference (X - Y, km/h)";}
+        if(speed) {title0="Speed (km/h)";title1=timing_?"Lap delta (X - Y, s)     Negative = X ahead     Positive = Y ahead":"Speed difference (X - Y, km/h)";}
         if(page_==2) {channel0=0;channel1=1;title0="Speed (km/h)";title1="Gear (-1 reverse, 0 neutral)";}
         if(page_==3) {channel0=2;channel1=3;title0="MGU-K power (kW)";title1="Energy deployed this lap (MJ)";}
         if(page_==4) {channel0=4+wheel_;channel1=8+wheel_;title0="Wheel slip ratio (signed)";title1="Wheel slip angle (raw)";}
@@ -140,15 +141,21 @@ public:
             view_begin_=std::clamp(drag_begin_-(mx-drag_x_)/gw*span,0.f,std::max(0.f,r.length()-span));
             view_end_=view_begin_+span;
         }
-        const PlotView view{generation_,xd_,yd_,x_,y_,page_,channel0,channel1,view_begin_,view_end_};
+        auto finish_time=[&](const Recorder& recorder,int selected) {
+            return timing_ && speed && selected>=0 && std::size_t(selected)<recorder.size()?
+                recorder.lap(selected).time_ms:0u;
+        };
+        const PlotView view{generation_,xd_,yd_,x_,y_,page_,channel0,channel1,view_begin_,view_end_,timing_,
+                            finish_time(rx,x_),finish_time(ry,y_)};
         if(view!=plotted_) {
             const PerfProbes::Scope rebuild_timing(perf, perf.rebuild);
             if(speed) {
-                plot_.build_speed(rx,x_,ry,y_,view_begin_,view_end_);
+                plot_.build_speed(rx,x_,ry,y_,view_begin_,view_end_,timing_);
                 const float step=tick_step(plot_.high[0]/7);
                 speed_intervals_=std::max(1,int(std::ceil(plot_.high[0]/step)));
                 plot_.high[0]=speed_intervals_*step;
-                plot_.high[1]=2*tick_step(plot_.high[1]/2);
+                const float units=timing_?1000.f:1.f;
+                plot_.high[1]=2*tick_step(plot_.high[1]*units/2)/units;
                 plot_.low[1]=-plot_.high[1];
                 paired_speed_=std::any_of(std::begin(plot_.series[1]),std::end(plot_.series[1]),
                     [](const Column& c){return c.valid;});
@@ -181,9 +188,11 @@ public:
                 ov->line(paint,ox+gx*scale,oy+y*scale,ox+(gx+gw)*scale,oy+y*scale,scale,colour);
                 char label[24];
                 if(pedals) std::snprintf(label,sizeof label,"%.0f%%",value*100);
+                else if(speed && timing_ && channel)
+                    std::snprintf(label,sizeof label,value>0?"+%.3g":"%.3g",tick==2?0.f:value);
                 else if(speed) std::snprintf(label,sizeof label,channel && value>0?"+%.0f":"%.0f",value);
                 else std::snprintf(label,sizeof label,"%.6g",value);
-                ov->text(paint,ox+(gx-48)*scale,oy+(y-8)*scale,14*scale,Theme::muted,label);
+                ov->text(paint,ox+(gx-(speed && timing_ && channel?66:48))*scale,oy+(y-8)*scale,14*scale,Theme::muted,label);
             }
         }
         auto norm=[&](float value,unsigned channel) {return std::clamp((value-plot_.low[channel])/(plot_.high[channel]-plot_.low[channel]),0.f,1.f);};
@@ -236,7 +245,8 @@ public:
             }
         }
         if(speed && !paired_speed_) {
-            const char* hint=x_<0 || y_<0?"Choose two laps to compare speeds.":"No shared speed coverage in this range.";
+            const char* hint=x_<0 || y_<0?"Choose two laps to compare.":timing_?
+                "No shared lap timing in this range.":"No shared speed coverage in this range.";
             text(gx+70,gy2+12,hint,Theme::muted);
         }
         if(over) {
@@ -246,7 +256,7 @@ public:
             if(speed) {
                 std::snprintf(info,sizeof info,"%.0f m",d);
                 text(gx+350,816,info,Theme::foreground);
-                const auto bin=unsigned(d/16);
+                const auto bin=unsigned(std::min(d,std::max(0.f,r.length()-.001f))/16);
                 const auto x=x_>=0 && std::size_t(x_)<rx.size()?rx.extra(rx.lap(x_),0,bin):std::nullopt;
                 const auto y=y_>=0 && std::size_t(y_)<ry.size()?ry.extra(ry.lap(y_),0,bin):std::nullopt;
                 const float cursor=gx+fraction*gw;
@@ -261,7 +271,19 @@ public:
                 if(y) std::snprintf(info,sizeof info,"Y  %.0f km/h",y->hi);
                 else std::snprintf(info,sizeof info,"Y  --");
                 readout(gy+40,info,Theme::y);
-                if(x && y) std::snprintf(info,sizeof info,"%+.0f km/h",x->hi-y->hi);
+                if(timing_) {
+                    // Snap the time readout to the closest visible timing marker.
+                    const float end=rx.section_end(bin);
+                    const unsigned marker=bin && bin*16.f>view_begin_ &&
+                        (end>view_end_ || d-bin*16.f<end-d)?bin-1:bin;
+                    const auto tx=x_>=0 && std::size_t(x_)<rx.size()?rx.elapsed(rx.lap(x_),marker):std::nullopt;
+                    const auto ty=y_>=0 && std::size_t(y_)<ry.size()?ry.elapsed(ry.lap(y_),marker):std::nullopt;
+                    std::snprintf(info,sizeof info,"Delta at %.0f m",rx.section_end(marker));
+                    text(gx+500,816,info,Theme::muted);
+                    if(tx && ty && rx.section_end(marker)<=view_end_)
+                        std::snprintf(info,sizeof info,"%+.3f s",(tx->hi-ty->hi)/1000.f);
+                    else std::snprintf(info,sizeof info,"--");
+                } else if(x && y) std::snprintf(info,sizeof info,"%+.0f km/h",x->hi-y->hi);
                 else std::snprintf(info,sizeof info,"--");
                 readout(gy2+8,info,Theme::foreground);
             } else {
@@ -298,7 +320,7 @@ public:
         text(20,894,shortcut,Theme::muted);
         text(315,894,"Wheel to zoom   Drag to pan",Theme::muted);
         if(page_!=4) text(610,894,"Controllers/wheels still reach the game.",Theme::muted);
-        if(speed) text(32,816,"Peak speed per 16 m bin",Theme::muted);
+        if(speed) text(32,816,timing_?"Lap delta every 16 m":"Peak speed per 16 m bin",Theme::muted);
         if(dropdown_>=0) {
             // Draw the selector last so it owns all pointer input above the plots.
             const int side=dropdown_;
@@ -370,14 +392,15 @@ private:
     struct PlotView {
         unsigned generation,driver_x,driver_y;
         int lap_x,lap_y,page,channel0,channel1;
-        float begin,end;
+        float begin,end; bool timing;
+        unsigned finish_x,finish_y;
         bool operator==(const PlotView&) const = default;
     };
     std::optional<PlotView> plotted_;
     Plot plot_{};
     unsigned generation_{},xd_{},yd_{};
     int speed_intervals_{1};
-    bool choosing_driver_{},paired_speed_{};
+    bool choosing_driver_{},paired_speed_{},timing_{};
     int x_{-1},y_{-1},scroll_{};
     float view_begin_{},view_end_{},drag_x_{},drag_begin_{};
     bool open_{},dragging_{},split_{};

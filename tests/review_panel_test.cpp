@@ -30,7 +30,7 @@ void rect(SwoftyPaint*,float,float,float w,float h,uint32_t colour) {
 }
 void line(SwoftyPaint*,float x,float y,float a,float b,float,uint32_t colour) {if(colour==0xffffff80) ++sectors;if(colour==Theme::y) amber=true;if(colour==Theme::x) cyan=true;if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(a)||!std::isfinite(b))std::abort();++lines;}
 void text(SwoftyPaint*,float x,float y,float font,uint32_t,const char* str) {
-    if(x==102 && font==14) (y<570?upper_ticks:lower_ticks).insert(str);
+    if((x==102 || x==84) && font==14) (y<570?upper_ticks:lower_ticks).insert(str);
     labels.insert(str);
     ++texts;
     glyphs+=int(std::strlen(str));
@@ -123,7 +123,9 @@ int main() {
             const unsigned speed=100+(d*lap)%220;
             telemetry[29]=speed&255;telemetry[30]=speed>>8;
             telemetry[44]=1+(d/20)%8;
-            r.accept(fixture::meta(lap,float(d),frame++,time),time);
+            auto data=fixture::meta(lap,float(d),frame++,time);
+            fixture::put(data,33,10*d+lap*10);
+            r.accept(data,time);
             r.accept(telemetry,time);
         }
     }
@@ -147,6 +149,15 @@ int main() {
     for(int page=0;page<6;++page) {
         click(30+page*144,72,paint);
         inspect(900,260,paint);
+        if(page==0) {
+            check(labels.contains("Show lap delta (s)"));
+            click(1600,905,paint);
+            inspect(900,660,paint);
+            check(amber && cyan && labels.contains("+0.110 s") && lower_ticks.contains("+0.1"));
+            click(1600,905,paint);
+            inspect(900,660,paint);
+            check(labels.contains("Speed difference (X - Y, km/h)") && !labels.contains("+0.110 s"));
+        }
         if(page==1) {
             click(1600,905,paint); // separate driver lanes
             inspect(900,260,paint);
@@ -178,6 +189,12 @@ int main() {
     inspect(92,260,draw_grid); // first 16 m bin
     check(opponent_selected && amber && cyan);
     check(labels.contains("X  200 km/h") && labels.contains("Y  199 km/h") && labels.contains("+1 km/h"));
+    click(1600,905,draw_grid);
+    inspect(1749,660,draw_grid);
+    check(labels.contains("-1.000 s") && labels.contains("Delta at 1000 m"));
+    inspect(920,660,draw_grid);
+    check(labels.contains("--"));
+    click(1600,905,draw_grid);
     // At the 500 m cursor neither selected lap has any recorded speed.
     inspect(920,260,draw_grid);
     check(labels.contains("X  --") && labels.contains("Y  --") && labels.contains("--"));

@@ -22,9 +22,10 @@ struct Plot {
     float low[2]{0,0},high[2]{1,1};
     // Compare measured peak speeds within the same 16 m distance bin, before
     // reducing those bins to display columns. A missing side has no delta.
-    void build_speed(const Recorder& rx,int x,const Recorder& ry,int y,float begin,float end) {
+    void build_speed(const Recorder& rx,int x,const Recorder& ry,int y,float begin,float end,bool timing=false) {
         *this={};
-        low[1]=-1;
+        high[1]=timing?.01f:1.f;
+        low[1]=-high[1];
         if(!std::isfinite(begin) || !std::isfinite(end) || end<=begin) return;
         auto selected_lap=[](const Recorder& recorder,int index) -> const Lap* {
             if(index<0 || std::size_t(index)>=recorder.size()) return nullptr;
@@ -40,7 +41,7 @@ struct Plot {
             const float start=float(i)*16.f;
             if(start+16<=begin || start>end) continue;
             const float position=(std::max(begin,start)-begin)/(end-begin);
-            const auto col=std::min(unsigned(position*columns),columns-1);
+            auto col=std::min(unsigned(position*columns),columns-1);
             auto append=[&](unsigned slot,float speed,unsigned predecessor) {
                 const bool joined=previous_bin[slot]>=0 && predecessor==unsigned(previous_bin[slot]+1);
                 series[slot][col].include(speed,speed,joined?previous_col[slot]:-1);
@@ -50,7 +51,18 @@ struct Plot {
             const auto b=lap_y?ry.extra(*lap_y,0,i):std::nullopt;
             if(a) {append(0,a->hi,a->link>>1);high[0]=std::max(high[0],a->hi);}
             if(b) {append(2,b->hi,b->link>>1);high[0]=std::max(high[0],b->hi);}
-            if(a && b) {
+            if(timing) {
+                const float marker=rx.section_end(i);
+                if(marker<begin || marker>end) continue;
+                col=std::min(unsigned((marker-begin)/(end-begin)*columns),columns-1);
+                const auto tx=lap_x?rx.elapsed(*lap_x,i):std::nullopt;
+                const auto ty=lap_y?ry.elapsed(*lap_y,i):std::nullopt;
+                if(tx && ty) {
+                    const float delta=(tx->hi-ty->hi)/1000.f;
+                    append(1,delta,tx->link==ty->link?tx->link>>1:0);
+                    high[1]=std::max(high[1],std::abs(delta));
+                }
+            } else if(a && b) {
                 const float delta=a->hi-b->hi;
                 // A difference line requires uninterrupted coverage on both laps.
                 append(1,delta,a->link==b->link?a->link>>1:0);

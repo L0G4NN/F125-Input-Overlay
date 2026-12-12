@@ -18,6 +18,14 @@ bool decode_extra(std::span<const unsigned char> packet,ExtraPacket& decoded) {
     return input_trace::decode_review_header(packet,h) && decode_extra_values(packet,h.player,decoded);
 }
 int main() {
+    // Speed and gear can reach their maxima on different frames.
+    ExtraBlock packed{};
+    const auto slow=SpeedGear::pack(0,8),fast=SpeedGear::pack(600,-1);
+    packed.record(1,0,{slow,slow},0,false,SpeedGear{});
+    packed.record(1,0,{fast,fast},0,false,SpeedGear{});
+    const auto v=packed.read(1,0);
+    assert(v && SpeedGear::speed(v->lo)==0 && SpeedGear::speed(v->hi)==600);
+    assert(SpeedGear::gear(v->lo)==-1 && SpeedGear::gear(v->hi)==8);
     ExtraPacket decoded;
     auto p=motion(1,.01f);assert(decode_extra(p,decoded));assert(decoded.group==2);
     assert(decoded.values[4]==.1f && decoded.values[7]==.4f && decoded.values[12]==.03f);

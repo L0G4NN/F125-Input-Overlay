@@ -10,6 +10,8 @@ Watch your throttle and brake as you drive, then press **F6** in the garage or w
 
 F6 opens on **Speed**. The upper graph overlays lap X in solid cyan and lap Y in solid amber. The lower graph subtracts Y’s peak speed from X’s in each matching 16 m section. At the cursor below, 4,998 m into the lap, X reached **230 km/h** and Y reached **206 km/h**, giving **+24 km/h**. A negative value means Y was faster there. A gap means one or both laps lack a speed sample for that section.
 
+Select **Show lap delta (s)** to compare elapsed time at the same distance. **−0.250 s** means X reached that marker a quarter of a second ahead of Y. **+0.250 s** means X was behind. Hover to see the timing marker and gap, then choose **Show speed diff.** to switch back. The upper graph and zoom stay unchanged.
+
 ![F6 Speed page comparing laps 2 and 1 at Bahrain. The cursor at 4,998 m shows 230 and 206 km/h, with a difference of +24 km/h.](docs/images/F6-lap-review.png)
 
 ### What did the pedals do there?
