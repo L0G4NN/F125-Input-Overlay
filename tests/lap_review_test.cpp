@@ -17,6 +17,31 @@ int main() {
     auto bin=player.bin(l,0); check(bin && bin->throttle_min==.1f && bin->throttle_max==1 && bin->brake_max==1,"retain spike and overlap");
     r.accept(meta(2,0,504,5.04f),5.04); check(player.size()==1,"no duplicate completion");
     Plot plot; plot.build(player,0,-1,0,1000); check(plot.series[0][0].valid,"plot data");
+    {
+        MultiRecorder timed; check(timed.initialize(),"timing pool"); timed.accept(session(),0);
+        const auto& car=timed.driver(0);
+        unsigned frame=0;
+        auto sample=[&](unsigned lap,float distance,unsigned ms,unsigned last=90000) {
+            const float t=float(++frame)*.02f;
+            auto p=meta(lap,distance,frame,t,1,last);
+            put(p,33,ms);
+            timed.accept(p,t); timed.accept(pedals(frame,t),t);
+        };
+        sample(1,15,400); sample(1,17,440);
+        sample(1,31,520); timed.transport_gap(); sample(1,33,560);
+        sample(2,14,500,89900); sample(2,18,580); sample(2,32,660);
+        sample(3,0,0,90100);
+        Plot q;
+        q.build_speed(car,0,car,1,0,176,true);
+        check(q.series[1][16].valid && q.series[1][16].hi==-.120f,"compare elapsed clocks at 16 m");
+        check(!q.series[1][32].valid,"never interpolate a transport gap");
+        q.build_speed(car,1,car,0,0,176,true);
+        check(q.series[1][16].hi==.120f,"swapping laps reverses the timing sign");
+        q.build_speed(car,0,car,0,0,176,true);
+        check(q.series[1][16].valid && q.series[1][16].hi==0,"same lap has a real zero");
+        q.build_speed(car,0,car,1,980,1000,true);
+        check(q.series[1][175].valid && q.series[1][175].hi==-.2f,"use final lap times at the line");
+    }
     // Sparse 2 m bins at racing speed still form a connected trace, but a
     // real telemetry gap cannot be bridged.
     {

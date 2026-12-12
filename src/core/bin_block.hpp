@@ -25,8 +25,10 @@ struct BinBlock {
             return std::nullopt;
         return Sample{values[lane], links[lane]};
     }
+    struct Merge { void operator()(Extrema& value,Extrema sample) const { value.include(sample); } };
+    template<class Include=Merge>
     int record(unsigned lap_stamp, std::size_t index, Extrema sample,
-                unsigned predecessor_link, bool interrupted) {
+                unsigned predecessor_link, bool interrupted,Include include={}) {
         if (stamp != lap_stamp) {
             stamp = lap_stamp;
             occupied = 0;
@@ -34,7 +36,7 @@ struct BinBlock {
         const unsigned lane = index % block_width;
         const auto bit = 1u << lane;
         if (occupied & bit) {
-            values[lane].include(sample);
+            include(values[lane],sample);
             if (!interrupted || (links[lane] & 1u)) return 0;
             links[lane] |= 1u;
             return -1;

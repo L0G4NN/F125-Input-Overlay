@@ -44,13 +44,25 @@ inline bool decode_extra_values(std::span<const unsigned char> p,unsigned car,Ex
     return true;
 }
 // Extra channels use 16 m extrema bins; the existing pedals retain 2 m bins.
+// Speed and gear always share packet validity and continuity. Their integer
+// extrema fit losslessly in one block lane, leaving one channel for timing.
+// Speed occupies 10 bits and gear + 1 occupies 4. All codes are exact floats.
+struct SpeedGear {
+    static float pack(float speed,float gear) { return speed*16+(gear+1); }
+    static float speed(float code) { return float(unsigned(code)>>4); }
+    static float gear(float code) { return float(int(unsigned(code)&15)-1); }
+    void operator()(ExtraExtrema& v,ExtraExtrema sample) const {
+        v.lo=pack(std::min(speed(v.lo),speed(sample.lo)),std::min(gear(v.lo),gear(sample.lo)));
+        v.hi=pack(std::max(speed(v.hi),speed(sample.hi)),std::max(gear(v.hi),gear(sample.hi)));
+    }
+};
 class ExtraStore {
     struct Meta { unsigned slot{},stamp{}; float distance{},length{}; double time{},wall{}; bool valid{}; };
     struct Pending { std::uint32_t frame{}; bool used{}; Meta meta{}; ExtraPacket packets[3]{}; double wall[3]{}; unsigned queued{}; };
     struct Previous { unsigned stamp{},bin{}; double time{}; float distance{}; bool valid{}; };
 public:
     void attach(ExtraBlock* bins,unsigned slots,unsigned channels,unsigned distance_bins) {
-        bins_=bins;slots_=slots;channels_=channels;distance_bins_=distance_bins;blocks_per_channel_=block_count(distance_bins);
+        bins_=bins;slots_=slots;channels_=channels-1;distance_bins_=distance_bins;blocks_per_channel_=block_count(distance_bins);
     }
     bool has_samples(unsigned stamp) const { return last_sample_stamp_==stamp && visible_samples_>0; }
     void gap() { for(auto& q:pending_) q.used=false; previous_={}; steering_valid_=false; }
@@ -88,8 +100,15 @@ public:
         degrees=steering_;return true;
     }
     std::optional<ExtraBlock::Sample> bin(unsigned slot,unsigned stamp,unsigned channel,unsigned index) const {
-        if(!bins_ || slot>=slots_ || channel>=channels_ || index>=distance_bins_) return std::nullopt;
-        return channel_blocks(slot,channel)[index/block_width].read(stamp,index);
+        if(!bins_ || slot>=slots_ || channel>channels_ || index>=distance_bins_) return std::nullopt;
+        const unsigned stored=channel?channel-1:0;
+        auto sample=channel_blocks(slot,stored)[index/block_width].read(stamp,index);
+        if(sample && !stored) {
+            const auto unpack=channel?SpeedGear::gear:SpeedGear::speed;
+            sample->lo=unpack(sample->lo);
+            sample->hi=unpack(sample->hi);
+        }
+        return sample;
     }
 private:
     ExtraBlock* channel_blocks(unsigned slot,unsigned channel) const {
@@ -114,8 +133,12 @@ private:
         const unsigned link=linked && prev.bin<index?(prev.bin+1)<<1:0;
         if(last_sample_stamp_!=m.stamp) { last_sample_stamp_=m.stamp; visible_samples_=0; }
         constexpr unsigned first_channel[]{0,2,4,extra_channels};
-        for(unsigned c=first_channel[p.group];c<first_channel[p.group+1];++c) {
-            auto& block=channel_blocks(m.slot,c)[index/block_width];
+        if(p.group==0) {
+            const float code=SpeedGear::pack(p.values[0],p.values[1]);
+            auto& block=channel_blocks(m.slot,0)[index/block_width];
+            visible_samples_+=block.record(m.stamp,index,{code,code},link,!linked,SpeedGear{});
+        } else for(unsigned c=first_channel[p.group];c<first_channel[p.group+1];++c) {
+            auto& block=channel_blocks(m.slot,c-1)[index/block_width];
             visible_samples_+=block.record(m.stamp,index,{p.values[c],p.values[c]},link,!linked);
         }
         prev={m.stamp,index,m.time,m.distance,true};

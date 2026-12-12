@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-_No changes yet._
+- Add a toggle on F6 Speed between peak speed difference and cumulative lap delta in seconds. Speed and gear share storage to preserve the existing recorder budget and lap quotas.
 
 ## 0.5.4 — F6 speed comparison
 

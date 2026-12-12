@@ -57,7 +57,7 @@ The full live panel stays inside the screen. Mouse dragging to reposition it is 
 2. Complete laps, then **pause mid-session**, or return to the garage unpaused.
 3. Keep the game window active and press **F6** or your configured review key.
 4. Open either lap selector. Use **Change driver** to browse another participant’s completed laps, then pick a lap. The cyan trace represents X and the amber trace represents Y.
-5. On **Speed**, move the cursor over either graph to compare the two peak speeds recorded in the same 16 m section. The lower graph shows X minus Y in km/h. Positive values favour X and negative values favour Y.
+5. On **Speed**, move the cursor over either graph to compare the two peak speeds recorded in the same 16 m section. The lower graph shows X minus Y in km/h. Positive values favour X and negative values favour Y. Select **Show lap delta (s)** for elapsed time X minus Y. Negative means X is ahead. Select **Show speed diff.** to switch back.
 
 | Control | Action |
 | --- | --- |
@@ -69,7 +69,7 @@ The full live panel stays inside the screen. Mouse dragging to reposition it is 
 | Escape | Dismiss an open selector first, otherwise close review |
 | Close or configured review key | Close review and release focus |
 
-The graphs align by distance around the lap. Pedal data use 2 m sections and extended channels use 16 m sections. The speed difference is available only where both laps have speed coverage.
+The graphs align by distance around the lap. Pedal data use 2 m sections and extended channels use 16 m sections. The speed difference is available only where both laps have speed coverage. Lap delta uses the nearest visible 16 m marker. The recorder estimates crossing times between adjacent valid lap clock samples and uses the recorded lap times at the finish. Missing timing appears as a gap. The cursor shows seconds to three decimal places, with accuracy dependent on packet frequency.
 
 Lap labels include **Invalid**, **Partial**, **Out lap**, **In lap** and **No trace**. Partial or incomplete laps may not support a full comparison. **No trace** means timing metadata is retained without detailed pedal data. A final lap can have an unknown time if no authoritative timing transition arrived.
 

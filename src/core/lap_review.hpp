@@ -17,7 +17,7 @@ using PedalBlock = BinBlock<PedalExtrema>;
 static_assert(sizeof(PedalBlock)==584 && 2*bins_per_lap<=UINT16_MAX);
 struct Lap {
     unsigned number{}, time_ms{}, slot{}, stamp{};
-    bool invalid{}, partial{true}, limited{}, out{}, in{};
+    bool link_finish{}, invalid{}, partial{true}, limited{}, out{}, in{};
     float last{};
 };
 struct Meta {
@@ -34,6 +34,8 @@ public:
                 unsigned channels,unsigned pedal_bins,unsigned extended_bins) {
         bins_=bins;stamp_=&stamp;slots_=slots;distance_bins_=pedal_bins;blocks_per_slot_=block_count(pedal_bins);
         extras_.attach(extra,slots,channels,extended_bins);
+        timing_blocks_=block_count(extended_bins);
+        timing_=extra?extra+slots*(channels-1)*timing_blocks_:nullptr;
         next_slot_=free_count_=0;
     }
     void reset() {
@@ -42,7 +44,7 @@ public:
         extras_.gap(); pairs_={}; seen_={}; broken_=true; have_sample_=false; ++generation_; // pool stamps are never reused
     }
     void transport_gap() { lap_seen_=false; gap(); }
-    void gap() { extras_.gap(); broken_=true; if(active_) current_.partial=true; pairs_={}; }
+    void gap() { clock_={}; extras_.gap(); broken_=true; if(active_) current_.partial=true; pairs_={}; }
     void set_recording(bool on) { if(recording_!=on) { recording_=on; release_current(); active_=false; pairs_={}; extras_.gap(); } }
     std::size_t size() const { return rewind_pending_?0:count_; }
     const Lap& lap(std::size_t i) const { return laps_[i]; }
@@ -60,10 +62,21 @@ public:
     std::optional<ExtraBlock::Sample> extra(const Lap& lap,unsigned channel,unsigned index) const {
         return lap.limited?std::nullopt:extras_.bin(lap.slot,lap.stamp,channel,index);
     }
+    float section_end(unsigned index) const { return std::min(length_,(index+1)*16.f); }
+    // Each timing sample belongs to the end of its 16 m section.
+    std::optional<ExtraBlock::Sample> elapsed(const Lap& lap,unsigned index) const {
+        if(!timing_ || lap.limited || lap.slot>=slots_ || index*16.f>=length_) return std::nullopt;
+        if(section_end(index)==length_) {
+            if(!lap.time_ms) return std::nullopt;
+            const float ms=float(lap.time_ms);
+            return ExtraBlock::Sample{{ms,ms},lap.link_finish?std::uint16_t(index<<1):std::uint16_t(0)};
+        }
+        return timing_slot(lap.slot)[index/block_width].read(lap.stamp,index);
+    }
     // A valid rewind from another car invalidates this car's future too. Hide
     // its history until its own valid lap metadata locates the retained prefix.
     void request_rewind(const Pedals& h) {
-        rewind_pending_=true;pairs_={};extras_.gap();++generation_;finished_=false;
+        clock_={};rewind_pending_=true;pairs_={};extras_.gap();++generation_;finished_=false;
         for(auto& t:times_) t=h.time;
         rewind_frame_=h.frame;rewound_=true;
     }
@@ -144,7 +157,7 @@ private:
             if(!active_) {
                 // Epoch wrap is practically unreachable; stop recording rather than reuse stamps.
                 if(*stamp_==UINT32_MAX) { recording_=false; return; }
-                current_={}; current_.number=m.lap; current_.stamp=++*stamp_;
+                clock_={}; current_={}; current_.number=m.lap; current_.stamp=++*stamp_;
                 current_.limited=!free_count_ && next_slot_==slots_;
                 if(free_count_) current_.slot=free_slots_[--free_count_];
                 else if(!current_.limited) current_.slot=next_slot_++;
@@ -152,6 +165,8 @@ private:
                 current_.last=m.distance;
                 active_=true; broken_=true; have_sample_=false; pedal_samples_=0;
             }
+            // EA LapData.m_currentLapTimeInMS follows m_lastLapTimeInMS.
+            record_clock(m,u32(p.data()+29+57*h.player+4));
             current_.invalid|=m.invalid; current_.out|=m.driver==3; current_.in|=m.driver==2;
         }
         if(have_extra) {
@@ -214,9 +229,35 @@ private:
             const auto first=std::size_t(std::clamp(m.distance/2.f,0.f,float(distance_bins_)));
             pedal_samples_=PedalBlock::truncate(slot_blocks(current_.slot),blocks_per_slot_,current_.stamp,first);
             extras_.truncate(current_.slot,current_.stamp,m.distance);
+            if(timing_) ExtraBlock::truncate(timing_slot(current_.slot),timing_blocks_,current_.stamp,first/8);
         }
     }
+    struct Clock { double time{}; float distance{}; unsigned ms{},previous{}; };
+    Clock clock_{};
+    ExtraBlock* timing_{};
+    std::size_t timing_blocks_{};
+    ExtraBlock* timing_slot(unsigned slot) const { return timing_+slot*timing_blocks_; }
+    void record_clock(const Meta& m,unsigned ms) {
+        if(!timing_ || current_.limited || !m.driver || m.distance<0 || m.distance>=length_ ||
+           !ms || ms>3600000) { clock_={}; return; }
+        auto& prev=clock_;
+        const bool continuous=prev.ms && m.time>prev.time && m.time-prev.time<=.1 &&
+            ms>prev.ms && ms-prev.ms<=100 && m.distance>=prev.distance && m.distance-prev.distance<=16;
+        unsigned previous=continuous?prev.previous:0;
+        const unsigned marker=unsigned(m.distance/16);
+        const float target=16.f*marker;
+        // Only interpolate a crossing bracketed by consecutive, valid lap clocks.
+        if(marker && ((continuous && prev.distance<target) || (!continuous && m.distance==target))) {
+            const float crossing=continuous?prev.ms+(ms-prev.ms)*(target-prev.distance)/(m.distance-prev.distance):float(ms);
+            const auto i=marker-1;
+            auto& block=timing_slot(current_.slot)[i/block_width];
+            block.record(current_.stamp,i,{crossing,crossing},previous<<1,true);
+            previous=marker;
+        }
+        prev={m.time,m.distance,ms,previous};
+    }
     void finish(unsigned ms) {
+        current_.link_finish=clock_.previous && clock_.distance>=length_-16;
         extras_.seal(current_.stamp);
         if(count_==lap_limit) {release(current_);return;}
         current_.partial|=!have_sample_ || current_.last<length_-100;
