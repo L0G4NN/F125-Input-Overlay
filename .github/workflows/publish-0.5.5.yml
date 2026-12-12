@@ -1,0 +1,63 @@
+name: Publish and verify Input Overlay 0.5.5
+on:
+  push:
+    branches: [publish/input-overlay-0.5.5]
+permissions:
+  contents: read
+env:
+  SOURCE: de42c943c0a2de803de1eab7db41b3dc1047b005
+  TAG: Release-0.5.5
+  GH_REPO: L0G4NN/F125-Input-Overlay
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: de42c943c0a2de803de1eab7db41b3dc1047b005
+          persist-credentials: false
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.14.1
+      - run: bash scripts/test.sh
+      - run: bash scripts/build.sh
+      - run: python3 scripts/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: dist/*
+          if-no-files-found: error
+  publish:
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: dist
+      - name: Publish versioned packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cmp dist/F125-Input-Overlay-0.5.5.{zip,swoftyaddon}
+          cat > notes.md <<'NOTES'
+          On **F6 → Speed**, choose **Show lap delta (s)** to see cumulative time gained or lost. Negative means X is ahead, positive means Y is ahead. Switch back to speed difference without losing zoom or lap selection.
+
+          The graph compares lap clocks at 16 m markers and uses the recorded lap times at the finish. Missing timing leaves gaps. The existing recorder budget and lap quotas are preserved.
+
+          **Install** by importing the .swoftyaddon into Swofty Launcher. The ZIP contains the same package. Windows x64, experimental, offline use. In-game validation is pending.
+          NOTES
+          gh release create "$TAG" dist/F125-Input-Overlay-0.5.5.{swoftyaddon,zip} --target "$SOURCE" --title 'F1 25 Input Overlay 0.5.5 — Lap delta' --notes-file notes.md --latest
+      - name: Verify published downloads against the validated build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json url,isDraft,assets
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$SOURCE"
+          gh release download "$TAG" --dir downloaded
+          for f in dist/*; do cmp "$f" "downloaded/${f##*/}"; done
+          sha256sum downloaded/*
