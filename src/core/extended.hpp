@@ -59,7 +59,7 @@ struct SpeedGear {
 class ExtraStore {
     struct Meta { unsigned slot{},stamp{}; float distance{},length{}; double time{},wall{}; bool valid{}; };
     struct Pending { std::uint32_t frame{}; bool used{}; Meta meta{}; ExtraPacket packets[3]{}; double wall[3]{}; unsigned queued{}; };
-    struct Previous { unsigned stamp{},bin{}; double time{}; float distance{}; bool valid{}; };
+    struct Previous { unsigned stamp{},bin{}; double time{}; float distance{}; bool valid{}; float deployed{}; };
 public:
     void attach(ExtraBlock* bins,unsigned slots,unsigned channels,unsigned distance_bins) {
         bins_=bins;slots_=slots;channels_=channels-1;distance_bins_=distance_bins;blocks_per_channel_=block_count(distance_bins);
@@ -139,9 +139,13 @@ private:
             visible_samples_+=block.record(m.stamp,index,{code,code},link,!linked,SpeedGear{});
         } else for(unsigned c=first_channel[p.group];c<first_channel[p.group+1];++c) {
             auto& block=channel_blocks(m.slot,c-1)[index/block_width];
-            visible_samples_+=block.record(m.stamp,index,{p.values[c],p.values[c]},link,!linked);
+            // Extrema lose sample order within a bin. Mark counter rollback
+            // before merging or it would look like positive deployment.
+            const bool rollback=c==3 && linked && p.values[c]<prev.deployed;
+            visible_samples_+=block.record(m.stamp,index,{p.values[c],p.values[c]},
+                                           rollback?0:link,!linked || rollback);
         }
-        prev={m.stamp,index,m.time,m.distance,true};
+        prev={m.stamp,index,m.time,m.distance,true,p.values[3]};
     }
     unsigned last_sample_stamp_{};
     int visible_samples_{};

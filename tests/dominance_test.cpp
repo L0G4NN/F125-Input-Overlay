@@ -12,6 +12,20 @@ int main() {
     }
     auto ptr=std::make_unique<MultiRecorder>();
     auto& r=*ptr;assert(r.initialize());
+    // Pit status follows the lap number. A nonzero safety-car delta must
+    // never reject a valid position or let a pit-lane position through.
+    r.accept(session(0,0,4800),0);
+    auto motion=header(0,1349,1,.01f),position=meta(1,0,1,.01f);
+    position[29+34]=2;
+    r.accept(motion,.01);r.accept(position,.01);
+    assert(!r.racing_line().count);
+    position=meta(1,25,2,.02f);fp(position,29+28,1.234f);
+    r.accept(position,.02);r.accept(header(0,1349,2,.02f),.02);
+    assert(r.racing_line().count==1);
+    r.accept(header(0,1349,3,.03f),.03);r.transport_gap();
+    r.accept(meta(1,50,3,.03f),.03);
+    assert(r.racing_line().count==1);
+    r.reset();
     auto ses=session(0,0,1536);r.accept(ses,0);
     auto roster=participants(1,.01,3);roster[30+2*57+39]=0;r.accept(roster,.01);
     assert(r.occupied_bytes()==0);
@@ -52,12 +66,30 @@ int main() {
         assert(d.wins[1]==n);
         d.update(r,0,0,2,0,Mode::Energy,n);
         assert(d.sections[0].winner==-1);
-        for(unsigned i=0;i<22;++i) {
+        for(unsigned i=0;i<3;++i) {
             d.update(r,0,0,1,0,Mode::Field,n);
-            assert(d.pending()==(i<21));
+            assert(d.pending()==(i<2));
         }
         assert(d.wins[0]==n/2 && d.wins[1]==n/2 && !d.wins[2]);
     }
+    // Changing X/Y cannot invalidate an all-car comparison. A new lap
+    // for one driver must update that row without restarting all 22.
+    assert(!d.update(r,1,0,0,0,Mode::Field,96));
+    r.accept(meta(3,0,400,6.4f),6.4);
+    assert(d.update(r,1,0,0,0,Mode::Field,96) && !d.pending());
+    assert(d.wins[0]==48 && d.wins[1]==48);
+    Comparison close;
+    close.consider(1000.49f,0,1);close.consider(1000.51f,1,1);
+    assert(close.winner==0 && close.runner-close.best==1);
+    Segment sample;sample.ms=1000.51f;sample.energy=.0116f;
+    assert(sample.units(Mode::Time,20)==1001 && sample.units(Mode::Energy,20)==12);
+    r.reset();r.accept(session(),0);
+    r.accept(meta(1,3,1,.01f),.01);r.accept(car_status(1,.01f,3000,2000000),.01);
+    r.accept(meta(1,6,2,.02f),.02);r.accept(car_status(2,.02f,3000,200000),.02);
+    r.accept(meta(2,0,3,.03f),.03);
+    const auto& local=r.driver(0);
+    assert(local.size()==1 && local.extra(local.lap(0),2,0));
+    assert(measure(local,selected_lap(local,0),0,1).energy<0);
     r.reset();assert(!r.racing_line().ready && !r.occupied_bytes());
     r.accept(session(0,0,1024),0);
     for(unsigned i=0;i<=256;++i) {

@@ -1,6 +1,6 @@
 # Extended telemetry review
 
-Open F6 while paused or in a fresh local garage. The panel opens on Speed the first time. Choose the X and Y laps from the toolbar. Selections and distance range carry across pages, and only the visible page builds its graphs. The Speed page always overlays X and Y. On the other pages, **View** switches between overlay and separate lanes.
+Open F6 while paused or in a fresh local garage. The panel opens on Speed the first time. Choose the X and Y laps from the toolbar. Selections and distance range carry across pages, and only the visible page builds its graphs. The Speed page always overlays X and Y. On Inputs, Gear, ERS, Wheel slip and Aero height, **View** switches between overlay and separate lanes. Dominance has its own map and mini-sector controls.
 
 | Page | Upper graph | Lower graph |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ The original pedal pool remains 2 m min/max bins. Fourteen added channels use 16
 
 See [recorder capacity](MULTI_DRIVER_REVIEW.md#memory-and-race-length) for the current per-driver quota and memory budget.
 
-Status/Motion Ex/Telemetry values pair independently with validated Lap Data using exact overall frame IDs, with at most 100 ms source-time and receipt-time separation. An eight-slot fixed pending ring tolerates packet arrival order without borrowing a previous frame's distance. Missing packets are unavailable, never filled with cached values or zero. Completed laps are sealed against late writes so cached plots stay consistent. Channel predecessor links break after gaps; a discontinuity within one bin conservatively hides that bin. Session, identity, disable and flashback resets clear pairing/live steering and invalidate traces using the existing generation policy.
+Status/Motion Ex/Telemetry values pair independently with validated Lap Data using exact overall frame IDs, with at most 100 ms source-time and receipt-time separation. An eight-slot fixed pending ring tolerates packet arrival order without borrowing a previous frame's distance. Missing packets are unavailable, never filled with cached values or zero. A decrease in cumulative ERS deployment breaks the series. A reset within a 16 m bin hides deployment for that bin while preserving independent channels. Completed laps are sealed against late writes so cached plots stay consistent. Channel predecessor links break after gaps; a discontinuity within one bin conservatively hides that bin. Session, identity, disable and flashback resets clear pairing/live steering and invalidate traces using the existing generation policy.
 
 F6 caches four 352-column traces. Above an estimated 1,750 trace quads, the panel combines adjacent columns into 176, retaining extrema and continuity breaks. This reserves at least 980 quads for controls and labels within the 16,384-vertex test budget. Speed reserves the full lower plot cost in both delta modes so the upper traces stay fixed. No graphs build/draw while review is closed. The nonblocking socket and 128-datagram-per-paint limit are unchanged; no second socket, worker thread, telemetry upload or game input writes are added.
 

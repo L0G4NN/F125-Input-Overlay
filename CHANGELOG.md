@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-_No changes yet._
+- Fix pit-lane filtering and finish-line placement on the recorded racing line. Discard unmatched position data after interruptions.
+- Keep Field comparisons progressing as laps finish. Skip empty cars and reuse unchanged drivers’ results.
+- Match Dominance winners and margins to the precision shown on screen. Anchor turn labels at their estimated positions and cache the map geometry.
+- Show gaps when the ERS deployment counter resets within a lap.
+- Refresh the Bahrain F6 examples for Speed, lap delta, Inputs and Dominance.
 
 ## 0.6.0 — Track dominance and F6 diagnostics
 

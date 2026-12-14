@@ -2,44 +2,62 @@
 
 Watch your throttle and brake as you drive, then press **F6** in the garage or while paused to compare laps. Choose two laps from one driver or compare your lap with another car in the same session. The addon runs through Swofty Launcher on Windows x64 for offline single-player F1 25.
 
-[Download the 0.6.0 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.6.0/F125-Input-Overlay-0.6.0.swoftyaddon) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
+[Download the 0.6.0 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.6.0/F125-Input-Overlay-0.6.0.swoftyaddon) · [Install and configure](#install-and-start-recording) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
 
 ## F6 lap review
 
-### Who gained time through each corner?
-
-Select **Dominance** and choose two completed laps. Hover over a coloured mini-sector on the map or in the numbered strip. Click to pin it. In this Bahrain example, X wins the lap by 0.135 s while Y gains 0.012 s in mini-sector 14.
-
-![Dominance in F6 showing the selected section, local times and the optional diagnostics above the circuit](docs/images/F6-dominance.png)
-
-This preview uses the 0.6.0 panel, a substitute font and synthetic laps. **Mode** cycles through time, average speed, estimated ERS deployment and the whole field. Choose 24, 48 or 96 mini-sectors. Grey indicates insufficient coverage. White indicates a tie. A white outline marks the inspected section.
-
-The six graphs default to approximate corner markers on recognised layouts. Set **F6 axis** to 1 for metres or 2 for both. Turn on **Debug enabled** for recorder memory and callback timing in F6. The driving HUD stays unchanged. [How timing, maps and diagnostics work](docs/INSTALL.md#dominance-and-circuit-axes)
-
-### Where did the speeds differ?
-
-F6 opens on **Speed**. The upper graph overlays lap X in solid cyan and lap Y in solid amber. The lower graph subtracts Y’s peak speed from X’s in each matching 16 m section. At the cursor below, 4,998 m into the lap, X reached **230 km/h** and Y reached **206 km/h**, giving **+24 km/h**. A negative value means Y was faster there. A gap means one or both laps lack a speed sample for that section.
-
-Select **Show lap delta (s)** beside the **Speed difference** heading to compare elapsed time at the same distance. **−0.250 s** means X reached that marker a quarter of a second ahead of Y. **+0.250 s** means X was behind. Hover to see the timing marker and gap, then choose **Show speed diff.** to switch back. The upper graph and zoom stay unchanged.
-
-![F6 Speed page comparing laps 2 and 1 at Bahrain. The cursor at 4,998 m shows 230 and 206 km/h, with a difference of +24 km/h.](docs/images/F6-lap-review.png)
-
-### What did the pedals do there?
-
-Switch to **Inputs** to see throttle above brake for the same pair of laps. In **View: overlay**, both drivers share each graph’s 0–100% scale. Compare where each driver lifts, starts braking and gets back on the throttle. Pedal traces retain the minimum and maximum input in each 2 m section.
-
-![F6 Inputs page in overlay mode. Cyan and amber traces compare throttle application and braking over the same two Bahrain laps.](docs/images/F6-inputs-overlay.png)
-
-Both previews show the 0.5.4 panel rendered by a test host with a substitute font. The laps and sector markers are synthetic examples on Bahrain’s 5,412 m layout.
-
-### Choose and inspect laps
-
 1. Leave **Record session laps in memory** enabled and complete a lap. Pause or return to the garage, keep the game window active and press **F6**.
-2. Open the cyan **X** or amber **Y** selector in the toolbar. Its lap list appears on the left. Pick a completed lap, or use **Change driver** to browse another car’s laps.
-3. Hover to read values at a track distance. Scroll over a graph to zoom, drag to pan, or choose **Reset view** to see the full lap. Switching tabs keeps the selected laps and distance range.
-4. Press **Escape** to dismiss the selector or close review. Resuming on track closes it automatically. Controllers and wheels can still reach the game while F6 is open. Close review before using flashback controls or naming a setup.
+2. Open the **X** (cyan) or **Y** (amber) selector. Pick a completed lap from the list on the left, or use **Change driver** to browse another car’s laps.
+3. Hover over a graph to inspect a distance. Scroll to zoom, drag to pan and select **Reset view** to see the full lap. The graph pages share your lap selections and zoom range.
+4. Press **Escape** to dismiss a selector or close review. Resuming on track closes review automatically. Wheels and controllers can still reach the game. Close review before using flashback controls or naming a setup.
 
-The **Gear** page uses the same 16 m peak speeds and scale as Speed. F6 plots use up to 352 columns, falling back to 176 for dense views to keep the controls and traces within the drawing budget. **ERS** shows instantaneous MGU-K power and cumulative energy deployed during the lap. **Wheel slip** and **Aero height** use player-only telemetry. Opponent ERS availability depends on telemetry sharing. [Channel definitions and units](docs/EXTENDED_TELEMETRY.md)
+The examples below follow the same two synthetic Bahrain laps through the actual F6 panel, rendered by a test host with a substitute font. X is lap 2 and Y is lap 1.
+
+### Where did each lap gain time?
+
+Choose **Dominance**. X wins this lap by **0.825 s**, but Y is quicker on the approach to Turn 4. Hover over mini-sector 06 on the map or numbered strip to see Y cover 1,136–1,360 m in 3.208 s against X’s 3.348 s, a gain of **0.140 s**. Click to pin a section.
+
+![Bahrain Dominance map with mini-sector 06 highlighted in amber and F6 diagnostics above the lap review.](docs/images/F6-dominance.png)
+
+Choose **24**, **48** or **96** sections. Grey means there is insufficient data to compare, white indicates a tie, and a white outline marks the section under inspection.
+
+| Mode | What the colour shows |
+| --- | --- |
+| Time | The lap that took less time through each section |
+| Avg speed | The lap with the higher average speed through each section |
+| ERS | The lap that deployed more energy, estimated from available ERS samples |
+| Field | The team colour of the fastest eligible driver in each section. Inspect the section to identify the driver and lap. |
+
+The map uses an approximate circuit outline until a complete local racing line is available. The numbered strip still works without a map. On the six graph pages, **F6 axis** defaults to approximate turn markers for recognised circuits. Choose **1** for metres or **2** for both. Unrecognised layouts use metres.
+
+### How much faster was X approaching Turn 14?
+
+F6 opens on **Speed**. With the cursor at **4,695 m**, the peak speeds in the corresponding 16 m section are 252 km/h for X and 234 km/h for Y. The lower graph shows the difference, **+18 km/h**. A negative value means Y was faster. A gap means one or both laps lack coverage.
+
+![Speed near Turn 14 with cyan and amber traces, turn markers and an 18 km/h advantage for X.](docs/images/F6-lap-review.png)
+
+Select **Show lap delta (s)** beside the lower graph heading to compare elapsed time without losing your zoom. At the nearby **4,688 m** timing marker, **−0.713 s** means X was already 0.713 s ahead. Positive seconds mean X was behind. Choose **Show speed diff.** to return to the speed comparison.
+
+<details>
+<summary>See the same comparison in lap delta mode</summary>
+
+![Lap delta at the 4,688 m timing marker with X ahead by 0.713 seconds.](docs/images/F6-lap-delta.png)
+
+</details>
+
+### What changed under braking?
+
+Switch to **Inputs** and zoom in on Turn 14. At **4,695 m**, both laps are off the throttle. X is applying **77–78%** brake and Y **63–64%**. Each range preserves the minimum and maximum recorded over 2 m. Use **View** to switch between overlapping traces and separate lanes.
+
+![Zoomed throttle and brake traces for Turns 13 to 15 with the cursor at 4,695 m.](docs/images/F6-inputs-overlay.png)
+
+**Gear** pairs speed with gear selection. **ERS** shows instantaneous MGU-K power and cumulative energy deployed during the lap. Opponent ERS requires public telemetry. **Wheel slip** and **Aero height** use player-only data. [Channel definitions and units](docs/EXTENDED_TELEMETRY.md)
+
+### F6 diagnostics
+
+Turn on **Debug enabled** in the addon settings to see the strip above the Dominance example. It shows recorder memory, session activity, rendering statistics and recent on-track callback intervals. The memory bar measures occupied lap slots against the current circuit’s capacity. Callback intervals can help identify stutters but do not measure GPU frame rate.
+
+Diagnostics are off by default and appear only in F6. The live pedal HUD stays unchanged. **Enable performance profiling** independently controls timing logs. [How timing, maps and diagnostics work](docs/INSTALL.md#dominance-and-circuit-axes)
 
 ## Live pedal HUD
 
@@ -51,7 +69,7 @@ In **Addon Settings → F1 25 Input Overlay**, adjust history from 2–15 second
 
 ## Install and start recording
 
-1. Close F1 25 and import the compiled `.swoftyaddon` from Swofty Launcher’s **Addons** page, or drag the archived file onto the launcher. Use launcher **1.3.7 or newer**, permit the experimental overlay feature and enable **F1 25 Input Overlay** in your offline profile. F6 review requires a Swofty core with overlay input v3.
+1. Close F1 25. Import the compiled `.swoftyaddon` from Swofty Launcher’s **Addons** page or drag the downloaded addon onto the launcher. Use launcher **1.3.7 or newer**, permit the experimental overlay feature and enable **F1 25 Input Overlay** in your offline profile. F6 review requires a Swofty core with overlay input v3.
 2. Launch the game through Swofty and set the following under **Telemetry Settings**.
 
    | Setting | Value |
@@ -83,6 +101,6 @@ Recordings stay in memory for the current session. Exiting the game or resetting
 
 ## Development and validation
 
-The 0.6.0 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
+F6 plots use up to 352 columns and fall back to 176 for dense comparisons. The 0.6.0 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
 
 [Build instructions](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Requirements](docs/REQUIREMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Sources and compatibility](docs/SOURCES.md)

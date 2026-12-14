@@ -1,6 +1,6 @@
 # Multi-driver lap comparison (F6 default)
 
-Version 0.5.1 supports independent X/Y driver and lap selections. In-game validation remains pending.
+F6 supports independent X/Y driver and lap selections. In-game validation remains pending.
 
 ## User controls
 

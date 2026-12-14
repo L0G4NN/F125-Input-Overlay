@@ -210,8 +210,10 @@ private:
         }
     }
     void backfill_lap_time(const Meta& m) {
-        if(count_ && !laps_[count_-1].time_ms && m.lap==laps_[count_-1].number+1)
-            {laps_[count_-1].time_ms=m.last_ms;++results_revision_;}
+        if(m.last_ms && count_ && !laps_[count_-1].time_ms && m.lap==laps_[count_-1].number+1) {
+            laps_[count_-1].time_ms=m.last_ms;
+            ++results_revision_;
+        }
     }
     void truncate(const Meta& m) {
         Lap retained{}; bool found=active_ && current_.number==m.lap;
