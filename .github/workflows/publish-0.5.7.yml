@@ -1,0 +1,62 @@
+name: Publish and verify Input Overlay 0.5.7
+on:
+  push:
+    branches: [publish/input-overlay-0.5.7]
+permissions:
+  contents: read
+env:
+  SOURCE: 962c7896c3560b4a468914c4fb2a0402826c0d48
+  TAG: Release-0.5.7
+  GH_REPO: L0G4NN/F125-Input-Overlay
+jobs:
+  publish:
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Retrieve validated main build for the exact merge commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in {1..60}; do
+            id=$(gh run list --workflow build-release.yml --branch main --commit "$SOURCE" --event push --json databaseId --jq '.[0].databaseId // empty')
+            if [ -n "$id" ]; then
+              result=$(gh run view "$id" --json conclusion --jq '.conclusion')
+              if [ "$result" = success ]; then
+                gh run download "$id" --name "F125-Input-Overlay-$SOURCE" --dir dist
+                exit 0
+              fi
+              if [ -n "$result" ] && [ "$result" != null ]; then echo "$result"; exit 1; fi
+            fi
+            sleep 10
+          done
+          exit 1
+      - name: Publish versioned packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/$SOURCE" --jq .commit.tree.sha)" = "9487dda15002a87668011341965650416f9177fd"
+          test "$(unzip -p dist/F125-Input-Overlay-0.5.7.swoftyaddon swofty.json | jq -r .version)" = "0.5.7"
+          cmp dist/F125-Input-Overlay-0.5.7.{zip,swoftyaddon}
+          cat > notes.md <<'NOTES'
+          **One install includes both F6 updates.** On Speed, switch between speed difference and lap delta beside the lower graph heading. Negative seconds mean X is ahead. Switching keeps the same laps and zoom.
+
+          F6 uses up to 352 plot columns and groups dense views into 176 columns to preserve the drawing budget. Gear uses the same peak speed and scale as Speed. Taller upper plots, quarter-scale pedal labels, integer gears and adaptive ERS, wheel slip and aero height grids make comparisons easier to read.
+
+          **Install** by importing the .swoftyaddon into Swofty Launcher. The ZIP contains the same package. Windows x64, experimental, offline use. In-game validation is pending.
+          NOTES
+          gh release create "$TAG" dist/F125-Input-Overlay-0.5.7.{swoftyaddon,zip} --target "$SOURCE" --title 'F1 25 Input Overlay 0.5.7 — F6 graphs and lap delta' --notes-file notes.md --latest
+      - name: Verify published downloads against the validated build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json url,isDraft,assets
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$SOURCE"
+          gh release download "$TAG" --dir downloaded
+          for f in dist/*; do cmp "$f" "downloaded/${f##*/}"; done
+          sha256sum downloaded/*
