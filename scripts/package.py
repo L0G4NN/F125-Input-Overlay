@@ -43,6 +43,7 @@ files = {
     'native/input_overlay.dll': dll,
     'INSTALL.md': root / 'docs/INSTALL.md',
     'MULTI_DRIVER_REVIEW.md': root / 'docs/MULTI_DRIVER_REVIEW.md',
+    'THIRD_PARTY_LICENSES/Circuits-MIT.txt': root / 'third_party/circuits/LICENSE.md',
     'LICENSE': root / 'LICENSE',
     'THIRD_PARTY_LICENSES/Swofty-MIT.txt': root / 'third_party/swofty/LICENSE',
     'BUILD-INFO.txt': root / 'build/BUILD-INFO.txt',

@@ -2,9 +2,19 @@
 
 Watch your throttle and brake as you drive, then press **F6** in the garage or while paused to compare laps. Choose two laps from one driver or compare your lap with another car in the same session. The addon runs through Swofty Launcher on Windows x64 for offline single-player F1 25.
 
-[Download the 0.5.7 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.5.7/F125-Input-Overlay-0.5.7.swoftyaddon) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
+[Download the 0.6.0 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.6.0/F125-Input-Overlay-0.6.0.swoftyaddon) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
 
 ## F6 lap review
+
+### Who gained time through each corner?
+
+Select **Dominance** and choose two completed laps. Hover over a coloured mini-sector on the map or in the numbered strip. Click to pin it. In this Bahrain example, X wins the lap by 0.135 s while Y gains 0.012 s in mini-sector 14.
+
+![Dominance in F6 showing the selected section, local times and the optional diagnostics above the circuit](docs/images/F6-dominance.png)
+
+This preview uses the 0.6.0 panel, a substitute font and synthetic laps. **Mode** cycles through time, average speed, estimated ERS deployment and the whole field. Choose 24, 48 or 96 mini-sectors. Grey indicates insufficient coverage. White indicates a tie. A white outline marks the inspected section.
+
+The six graphs default to approximate corner markers on recognised layouts. Set **F6 axis** to 1 for metres or 2 for both. Turn on **Debug enabled** for recorder memory and callback timing in F6. The driving HUD stays unchanged. [How timing, maps and diagnostics work](docs/INSTALL.md#dominance-and-circuit-axes)
 
 ### Where did the speeds differ?
 
@@ -73,6 +83,6 @@ Recordings stay in memory for the current session. Exiting the game or resetting
 
 ## Development and validation
 
-The 0.5.7 graphs and lap delta passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
+The 0.6.0 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
 
 [Build instructions](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Requirements](docs/REQUIREMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Sources and compatibility](docs/SOURCES.md)

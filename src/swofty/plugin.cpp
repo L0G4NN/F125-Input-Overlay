@@ -23,7 +23,9 @@ input_trace::ReceiveGate receive_gate;
 input_trace::review::MultiRecorder recorder;
 input_trace::review::Panel review_panel;
 input_trace::PerfProbes registered_probes;
-std::atomic<bool> profiling{false};
+std::atomic<bool> profiling{false},debug_enabled{false};
+std::atomic<int> graph_axis{0};
+input_trace::review::Diagnostics diagnostics;
 bool review_supported{};
 using PauseQuery=std::uint32_t (*)();
 PauseQuery pause_query{};
@@ -35,14 +37,14 @@ void watch_settings() {
         if(api->watch_setting) api->watch_setting(id,callback,target);
     };
     struct Toggle { const char* id; std::atomic<bool>& value; };
-    for(auto [id,value]: {Toggle{"enabled",enabled},{"bars",bars},{"profiling",profiling},
+    for(auto [id,value]: {Toggle{"enabled",enabled},{"bars",bars},{"profiling",profiling},{"debug",debug_enabled},
                           {"recording",recording},{"hide_in_menus",hide_in_menus}}) {
         watch(id,SWOFTY_SETTING_TOGGLE,[](const char*,const SwoftySettingValue* v,void* target) {
             if(v && v->type==SWOFTY_SETTING_TOGGLE) *static_cast<std::atomic<bool>*>(target)=v->toggle!=0;
         },&value);
     }
     struct Slider { const char* id; std::atomic<int>& value; double low,high; };
-    static Slider sliders[]={{"review_key",review_key,6,12},{"history",history,2,15},{"width",width,280,900},
+    static Slider sliders[]={{"graph_axis",graph_axis,0,2},{"review_key",review_key,6,12},{"history",history,2,15},{"width",width,280,900},
         {"height",height,120,360},{"opacity",opacity,0,100},{"anchor",anchor,0,3},
         {"horizontal",horizontal,0,100},{"vertical",vertical,0,100}};
     for(auto& slider:sliders) {
@@ -76,7 +78,10 @@ void open_socket() {
     }
 }
 void paint(SwoftyPaint* p,void*) {
+    const bool debug=debug_enabled.load() && review_supported;
+    unsigned received=0;
     const bool reset=reset_requested.exchange(false);
+    if(reset || !was_enabled || (!debug && diagnostics.previous)) diagnostics={};
     if(reset) { feed.clear(); recorder.reset(); if(review_supported) review_panel.close(api->overlay); }
     bool on=enabled.load();
     if(!on) {
@@ -111,7 +116,8 @@ void paint(SwoftyPaint* p,void*) {
             }
             const std::span<const unsigned char> bytes{packet,std::size_t(got)};
             if(!is_paused && receive_gate.accept()) {
-                feed.accept(bytes,now); recorder.accept(bytes,now);
+                if(feed.accept(bytes,now)) ++received;
+                recorder.accept(bytes,now);
             } else if(is_paused && bytes.size()>=29 && (bytes[6]==8 || bytes[6]==11)) {
                 recorder.accept(bytes,now);
             }
@@ -124,8 +130,9 @@ void paint(SwoftyPaint* p,void*) {
     const bool review_safe=input_trace::review_interactive(is_paused,recorder.garage(now));
     DWORD foreground_pid=0;
     if(review_supported && review_safe) GetWindowThreadProcessId(GetForegroundWindow(),&foreground_pid);
+    if(debug) diagnostics.frame(input_trace::review::review_seconds(),!is_paused && recorder.on_track(now),received);
     review_panel.paint(api,p,recorder,review_safe,
-                       foreground_pid==GetCurrentProcessId(),VK_F1+review_key.load()-1,review_supported,perf);
+                       foreground_pid==GetCurrentProcessId(),VK_F1+review_key.load()-1,review_supported,perf,debug?&diagnostics:nullptr,graph_axis.load());
     if(review_panel.open()) return;
     const auto panel=input_trace::layout(sw,sh,width.load(),height.load(),anchor.load(),horizontal.load(),vertical.load());
     const float x=panel.x,y=panel.y,w=panel.w,h=panel.h,scale=panel.scale;

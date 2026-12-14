@@ -4,6 +4,13 @@
 
 _No changes yet._
 
+## 0.6.0 — Track dominance and F6 diagnostics
+
+- Compare local time, average speed or estimated energy across two laps. Field mode finds the best eligible section per driver, with team colours. Click on the map or strip to pin a result.
+- Add 24, 48 and 96 mini-sector views, embedded circuit outlines and approximate turn markers for 24 standard layouts and three reverse variants. A complete local racing line can replace the outline.
+- Choose corners, metres or both on graph axes. Unrecognised circuits retain distance labels.
+- Add optional F6-only recorder, UDP, drawing and callback diagnostics, independent of log profiling.
+
 ## 0.5.7 — F6 graph clarity
 
 - Increase F6 detail to 352 columns when the drawing budget allows. Dense comparisons retain spikes and gaps at 176 columns.
