@@ -124,7 +124,7 @@ public:
         if(page_==3) {channel0=2;channel1=3;title0="MGU-K power (kW)";title1="Energy deployed this lap (MJ)";}
         if(page_==4) {channel0=4+wheel_;channel1=8+wheel_;title0="Wheel slip ratio (signed)";title1="Wheel slip angle (raw)";}
         if(page_==5) {channel0=12;channel1=13;title0="Front plank height (raw)";title1="Rear plank height (raw)";}
-        const float gx=90,gw=1660,gy=180,gh=speed?360:230,gy2=speed?630:520,lower_h=speed?140:250;
+        const float gx=90,gw=1660,gy=180,gh=speed?360:250,gy2=speed?630:520,lower_h=speed?140:250;
         rect(20,gy-44,1760,gh+80,Theme::surface);
         rect(20,gy2-44,1760,lower_h+80,Theme::surface);
         if(speed) {
@@ -160,18 +160,29 @@ public:
                             finish_time(rx,x_),finish_time(ry,y_)};
         if(view!=plotted_) {
             const PerfProbes::Scope rebuild_timing(perf, perf.rebuild);
-            if(speed) {
-                plot_.build_speed(rx,x_,ry,y_,view_begin_,view_end_,timing_);
-                const float step=tick_step(plot_.high[0]/7);
+            if(speed) plot_.build_speed(rx,x_,ry,y_,view_begin_,view_end_,timing_);
+            else plot_.build(rx,x_,ry,y_,view_begin_,view_end_,channel0,channel1);
+            plot_.fit_geometry(speed,page_==2);
+            if(speed || page_==2) {
+                const float step=tick_step(std::max(1.f,plot_.high[0]/7));
                 speed_intervals_=std::max(1,int(std::ceil(plot_.high[0]/step)));
                 plot_.high[0]=speed_intervals_*step;
+            }
+            if(speed) {
                 const float units=timing_?1000.f:1.f;
-                plot_.high[1]=2*tick_step(plot_.high[1]*units/2)/units;
+                plot_.high[1]=2*tick_step(std::max(1.f,plot_.high[1]*units/2))/units;
                 plot_.low[1]=-plot_.high[1];
-                paired_speed_=std::any_of(std::begin(plot_.series[1]),std::end(plot_.series[1]),
+                paired_speed_=std::any_of(std::begin(plot_.series[1]),plot_.series[1]+plot_.width,
                     [](const Column& c){return c.valid;});
             }
-            else plot_.build(rx,x_,ry,y_,view_begin_,view_end_,channel0,channel1);
+            if(page_>=3) for(unsigned c=0;c<2;++c) {
+                auto& lo=plot_.low[c];
+                auto& hi=plot_.high[c];
+                const float step=tick_step((hi-lo)/6);
+                lo=std::floor(lo/step)*step;
+                hi=std::ceil(hi/step)*step;
+                intervals_[c]=std::max(1,int(std::round((hi-lo)/step)));
+            }
             plotted_=view;
         }
         auto height=[&](unsigned channel){return channel?lower_h:gh;};
@@ -189,10 +200,15 @@ public:
             const float top=lane_top(s),lane=lane_height(channel);
             if(separate) text(gx-65,top+lane/2,s<2?"X":"Y",s<2?Theme::x:Theme::y);
             const float range=plot_.high[channel]-plot_.low[channel];
-            const int intervals=speed?(channel?4:speed_intervals_):2;
+            const int intervals=speed?(channel?4:speed_intervals_):pedals?4:
+                page_==2?(channel?9:speed_intervals_):intervals_[channel];
+            const int stride=separate && intervals>4?(intervals+2)/3:1;
             for(int tick=0;tick<=intervals;++tick) {
+                if(tick%stride && tick!=intervals) continue;
+                if(tick!=intervals && (intervals-tick)*lane/intervals<20) continue;
                 float value=plot_.high[channel]-range*tick/intervals;
                 if(page_==2 && channel==1) value=std::round(value);
+                if(std::abs(value)<range*.00001f) value=0;
                 const float y=top+(plot_.high[channel]-value)/range*lane;
                 const auto colour=speed && channel && tick==intervals/2?Theme::muted:Theme::grid;
                 ov->line(paint,ox+gx*scale,oy+y*scale,ox+(gx+gw)*scale,oy+y*scale,scale,colour);
@@ -206,18 +222,17 @@ public:
             }
         }
         auto norm=[&](float value,unsigned channel) {return std::clamp((value-plot_.low[channel])/(plot_.high[channel]-plot_.low[channel]),0.f,1.f);};
-        // At most 4 * 176 * 2 lines = 8,448 trace vertices. Same bounded
-        // pool and no allocation; cache rebuilt only on selection/view changes.
-        for(unsigned s=0;s<4;++s) for(unsigned c=0;c<Plot::columns;++c) {
+        // Geometry and resolution are fixed until the next cached view rebuild.
+        for(unsigned s=0;s<4;++s) for(unsigned c=0;c<plot_.width;++c) {
             const auto& v=plot_.series[s][c];
             if(!v.valid) continue;
             const auto colour=speed && s==1?Theme::foreground:s<2?Theme::x:Theme::y;
             const float top=lane_top(s),lane=lane_height(s%2);
-            float xx=gx+gw*(float(c)+.5f)/Plot::columns;
+            float xx=gx+gw*(float(c)+.5f)/plot_.width;
             if(v.previous>=0 && !v.broken) {
                 const auto& prev=plot_.series[s][v.previous];
                 if(!prev.broken) {
-                    float px=gx+gw*(float(v.previous)+.5f)/Plot::columns;
+                    float px=gx+gw*(float(v.previous)+.5f)/plot_.width;
                     ov->line(paint,ox+px*scale,oy+(top+lane*(1-norm(prev.last,s%2)))*scale,
                              ox+xx*scale,oy+(top+lane*(1-norm(channel1==1 && s%2?prev.last:v.first,s%2)))*scale,2*scale,colour);
                 }
@@ -309,7 +324,8 @@ public:
                         const auto a=sel>=0 && std::size_t(sel)<selected.size()?selected.extra(selected.lap(std::size_t(sel)),unsigned(channel0),unsigned(d/16)):std::nullopt;
                         const auto b=sel>=0 && std::size_t(sel)<selected.size()?selected.extra(selected.lap(std::size_t(sel)),unsigned(channel1),unsigned(d/16)):std::nullopt;
                         char av[48]="--",bv[48]="--";
-                        if(a) std::snprintf(av,sizeof av,"%.4f to %.4f",a->lo,a->hi);
+                        if(a && page_==2) std::snprintf(av,sizeof av,"%.0f km/h",a->hi);
+                        else if(a) std::snprintf(av,sizeof av,"%.4f to %.4f",a->lo,a->hi);
                         if(b) std::snprintf(bv,sizeof bv,"%.4f to %.4f",b->lo,b->hi);
                         std::snprintf(info,sizeof info,"%c @ %.0f m: upper %s | lower %s",which?'Y':'X',d,av,bv);
                     }
@@ -390,7 +406,7 @@ public:
     }
 private:
     static float tick_step(float desired) {
-        const float unit=std::pow(10.f,std::floor(std::log10(std::max(1.f,desired))));
+        const float unit=std::pow(10.f,std::floor(std::log10(std::max(.000001f,desired))));
         if(desired<=unit) return unit;
         if(desired<=2*unit) return 2*unit;
         if(desired<=5*unit) return 5*unit;
@@ -409,7 +425,7 @@ private:
     std::optional<PlotView> plotted_;
     Plot plot_{};
     unsigned generation_{},xd_{},yd_{};
-    int speed_intervals_{1};
+    int speed_intervals_{1},intervals_[2]{1,1};
     bool choosing_driver_{},paired_speed_{},timing_{};
     int x_{-1},y_{-1},scroll_{};
     float view_begin_{},view_end_{},drag_x_{},drag_begin_{};

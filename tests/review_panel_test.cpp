@@ -162,6 +162,7 @@ int main() {
             check(labels.contains("Speed difference (X - Y, km/h)") && !labels.contains("+0.110 s"));
         }
         if(page==1) {
+            check(upper_ticks.contains("25%") && lower_ticks.contains("75%"));
             click(1600,905,paint); // separate driver lanes
             inspect(900,260,paint);
             check(amber && cyan);
@@ -169,8 +170,17 @@ int main() {
             inspect(900,260,paint);
         }
         check(amber && cyan && sectors>0);
-        if(page==2) check(lower_ticks==std::set<std::string>{"-1","4","8"});
-        if(page==5) check(upper_ticks.size()==3 && lower_ticks.size()==3);
+        if(page!=0) {
+            click(1600,905,paint);
+            inspect(900,660,paint);
+            click(1360,72,paint);
+            inspect(50,210,paint);
+            click(800,300,paint);
+            click(1600,905,paint);
+            inspect(900,260,paint);
+        }
+        if(page==2) check(lower_ticks==std::set<std::string>{"-1","0","1","2","3","4","5","6","7","8"});
+        if(page==5) check(upper_ticks.size()>=4 && lower_ticks.size()>=4);
     }
     // Drive the real independent driver selectors, then a same-number lap in
     // another car. Input policy remains the same and missing player-only data is explicit.

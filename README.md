@@ -2,7 +2,7 @@
 
 Watch your throttle and brake as you drive, then press **F6** in the garage or while paused to compare laps. Choose two laps from one driver or compare your lap with another car in the same session. The addon runs through Swofty Launcher on Windows x64 for offline single-player F1 25.
 
-[Download the 0.5.6 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.5.6/F125-Input-Overlay-0.5.6.swoftyaddon) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
+[Download the 0.5.7 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.5.7/F125-Input-Overlay-0.5.7.swoftyaddon) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
 
 ## F6 lap review
 
@@ -29,7 +29,7 @@ Both previews show the 0.5.4 panel rendered by a test host with a substitute fon
 3. Hover to read values at a track distance. Scroll over a graph to zoom, drag to pan, or choose **Reset view** to see the full lap. Switching tabs keeps the selected laps and distance range.
 4. Press **Escape** to dismiss the selector or close review. Resuming on track closes it automatically. Controllers and wheels can still reach the game while F6 is open. Close review before using flashback controls or naming a setup.
 
-The **Gear** page pairs speed with the selected gear. **ERS** shows instantaneous MGU-K power and cumulative energy deployed during the lap. **Wheel slip** and **Aero height** use player-only telemetry. Opponent ERS availability depends on telemetry sharing. [Channel definitions and units](docs/EXTENDED_TELEMETRY.md)
+The **Gear** page uses the same 16 m peak speeds and scale as Speed. F6 plots use up to 352 columns, falling back to 176 for dense views to keep the controls and traces within the drawing budget. **ERS** shows instantaneous MGU-K power and cumulative energy deployed during the lap. **Wheel slip** and **Aero height** use player-only telemetry. Opponent ERS availability depends on telemetry sharing. [Channel definitions and units](docs/EXTENDED_TELEMETRY.md)
 
 ## Live pedal HUD
 
@@ -73,6 +73,6 @@ Recordings stay in memory for the current session. Exiting the game or resetting
 
 ## Development and validation
 
-The 0.5.6 lap delta passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
+The 0.5.7 graphs and lap delta passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
 
 [Build instructions](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Requirements](docs/REQUIREMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Sources and compatibility](docs/SOURCES.md)

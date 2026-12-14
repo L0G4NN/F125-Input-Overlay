@@ -17,9 +17,43 @@ struct Column {
     }
 };
 struct Plot {
-    static constexpr unsigned columns=176; // reserve geometry for sector dashes and page controls
+    static constexpr unsigned columns=352;
+    unsigned width=columns;
     Column series[4][columns]{};
     float low[2]{0,0},high[2]{1,1};
+    // Reserve 980 quads for labels, selectors, sectors and cursor. On Speed
+    // budget both delta modes at their maximum so toggling keeps X/Y fixed.
+    void fit_geometry(bool speed,bool gear) {
+        unsigned quads=speed?2*columns:0;
+        for(unsigned s=0;s<4;++s) {
+            if(speed && s%2) continue;
+            for(const auto& v:series[s]) {
+                if(!v.valid) continue;
+                ++quads; // connection or isolated point
+                if(v.lo!=v.hi || (gear && s%2 && v.previous>=0 &&
+                   series[s][v.previous].last!=v.last)) ++quads;
+            }
+        }
+        if(quads<=1750) return;
+        // Fold adjacent columns in place, retaining extrema and gap boundaries.
+        width=columns/2;
+        for(auto& row:series) for(unsigned i=0;i<width;++i) {
+            Column out;
+            for(unsigned j=2*i;j<2*i+2;++j) {
+                const auto& v=row[j];
+                if(!v.valid) continue;
+                if(!out.valid) {
+                    out=v;
+                    if(out.previous>=0) out.previous/=2;
+                } else {
+                    out.include(v.lo,v.hi,v.previous);
+                    out.last=v.last;
+                    out.broken|=v.broken;
+                }
+            }
+            row[i]=out;
+        }
+    }
     // Compare measured peak speeds within the same 16 m distance bin, before
     // reducing those bins to display columns. A missing side has no delta.
     void build_speed(const Recorder& rx,int x,const Recorder& ry,int y,float begin,float end,bool timing=false) {
@@ -104,7 +138,7 @@ struct Plot {
                     if(ext) {
                         auto b=r.extra(lap,unsigned(channel?channel1:channel0),unsigned(i));
                         if(!b) continue;
-                        lo=b->lo;hi=b->hi;link=b->link;
+                        hi=b->hi;lo=(channel?channel1:channel0)==0?hi:b->lo;link=b->link;
                     } else {
                         lo=channel?pedal->brake_min:pedal->throttle_min;
                         hi=channel?pedal->brake_max:pedal->throttle_max;
