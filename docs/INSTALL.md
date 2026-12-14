@@ -1,12 +1,12 @@
 # Installation and user guide
 
-F1 25 Input Overlay is an experimental Windows x64 addon for offline single-player F1 25. The current source version is 0.5.5. Actual Swofty import and in-game behaviour remain unverified.
+F1 25 Input Overlay is an experimental Windows x64 addon for offline single-player F1 25. The current source version is 0.5.6. Actual Swofty import and in-game behaviour remain unverified.
 
 ## Download and install
 
 1. Close F1 25.
 2. Use Swofty Launcher 1.3.7 or newer and permit its experimental overlay feature. Lap review additionally requires a Swofty core with overlay input v3.
-3. Check [Releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) for a compiled `.swoftyaddon`. For version 0.5.5, the package name is `F125-Input-Overlay-0.5.5.swoftyaddon`. Use the version supplied with your chosen release. GitHub's **Source code** archives do not contain the compiled addon. If no compiled package is available, see [Development](https://github.com/L0G4NN/F125-Input-Overlay/blob/dev/docs/DEVELOPMENT.md) to build one.
+3. Check [Releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) for a compiled `.swoftyaddon`. For version 0.5.6, the package name is `F125-Input-Overlay-0.5.6.swoftyaddon`. Use the version supplied with your chosen release. GitHub's **Source code** archives do not contain the compiled addon. If no compiled package is available, see [Development](https://github.com/L0G4NN/F125-Input-Overlay/blob/dev/docs/DEVELOPMENT.md) to build one.
 4. Import the `.swoftyaddon` from Swofty's **Addons** page or drag it onto the launcher window. Leave it archived.
 5. Enable **F1 25 Input Overlay** in your offline profile and launch the game through Swofty.
 
@@ -57,7 +57,7 @@ The full live panel stays inside the screen. Mouse dragging to reposition it is 
 2. Complete laps, then **pause mid-session**, or return to the garage unpaused.
 3. Keep the game window active and press **F6** or your configured review key.
 4. Open either lap selector. Use **Change driver** to browse another participant’s completed laps, then pick a lap. The cyan trace represents X and the amber trace represents Y.
-5. On **Speed**, move the cursor over either graph to compare the two peak speeds recorded in the same 16 m section. The lower graph shows X minus Y in km/h. Positive values favour X and negative values favour Y. Select **Show lap delta (s)** for elapsed time X minus Y. Negative means X is ahead. Select **Show speed diff.** to switch back.
+5. On **Speed**, move the cursor over either graph to compare the two peak speeds recorded in the same 16 m section. The lower graph shows X minus Y in km/h. Positive values favour X and negative values favour Y. Select **Show lap delta (s)** beside the **Speed difference** heading for elapsed time X minus Y. Negative means X is ahead. Select **Show speed diff.** to switch back.
 
 | Control | Action |
 | --- | --- |

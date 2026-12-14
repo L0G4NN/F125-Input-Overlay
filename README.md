@@ -2,7 +2,7 @@
 
 Watch your throttle and brake as you drive, then press **F6** in the garage or while paused to compare laps. Choose two laps from one driver or compare your lap with another car in the same session. The addon runs through Swofty Launcher on Windows x64 for offline single-player F1 25.
 
-[Download the 0.5.5 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.5.5/F125-Input-Overlay-0.5.5.swoftyaddon) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
+[Download the 0.5.6 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.5.6/F125-Input-Overlay-0.5.6.swoftyaddon) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
 
 ## F6 lap review
 
@@ -10,7 +10,7 @@ Watch your throttle and brake as you drive, then press **F6** in the garage or w
 
 F6 opens on **Speed**. The upper graph overlays lap X in solid cyan and lap Y in solid amber. The lower graph subtracts Y’s peak speed from X’s in each matching 16 m section. At the cursor below, 4,998 m into the lap, X reached **230 km/h** and Y reached **206 km/h**, giving **+24 km/h**. A negative value means Y was faster there. A gap means one or both laps lack a speed sample for that section.
 
-Select **Show lap delta (s)** to compare elapsed time at the same distance. **−0.250 s** means X reached that marker a quarter of a second ahead of Y. **+0.250 s** means X was behind. Hover to see the timing marker and gap, then choose **Show speed diff.** to switch back. The upper graph and zoom stay unchanged.
+Select **Show lap delta (s)** beside the **Speed difference** heading to compare elapsed time at the same distance. **−0.250 s** means X reached that marker a quarter of a second ahead of Y. **+0.250 s** means X was behind. Hover to see the timing marker and gap, then choose **Show speed diff.** to switch back. The upper graph and zoom stay unchanged.
 
 ![F6 Speed page comparing laps 2 and 1 at Bahrain. The cursor at 4,998 m shows 230 and 206 km/h, with a difference of +24 km/h.](docs/images/F6-lap-review.png)
 
@@ -73,6 +73,6 @@ Recordings stay in memory for the current session. Exiting the game or resetting
 
 ## Development and validation
 
-The 0.5.5 lap delta passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
+The 0.5.6 lap delta passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
 
 [Build instructions](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Requirements](docs/REQUIREMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Sources and compatibility](docs/SOURCES.md)

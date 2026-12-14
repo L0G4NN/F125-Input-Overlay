@@ -150,11 +150,14 @@ int main() {
         click(30+page*144,72,paint);
         inspect(900,260,paint);
         if(page==0) {
-            check(labels.contains("Show lap delta (s)"));
-            click(1600,905,paint);
+            click(1600,905,paint); // Former footer location is inactive on Speed.
             inspect(900,660,paint);
+            check(labels.contains("Show lap delta (s)"));
+            click(380,606,paint);
+            inspect(900,660,paint);
+            check(labels.contains("Lap delta (X - Y, s)") && labels.contains("Show speed diff."));
             check(amber && cyan && labels.contains("+0.110 s") && lower_ticks.contains("+0.1"));
-            click(1600,905,paint);
+            click(380,606,paint);
             inspect(900,660,paint);
             check(labels.contains("Speed difference (X - Y, km/h)") && !labels.contains("+0.110 s"));
         }
@@ -189,12 +192,12 @@ int main() {
     inspect(92,260,draw_grid); // first 16 m bin
     check(opponent_selected && amber && cyan);
     check(labels.contains("X  200 km/h") && labels.contains("Y  199 km/h") && labels.contains("+1 km/h"));
-    click(1600,905,draw_grid);
+    click(380,606,draw_grid);
     inspect(1749,660,draw_grid);
     check(labels.contains("-1.000 s") && labels.contains("Delta at 1000 m"));
     inspect(920,660,draw_grid);
     check(labels.contains("--"));
-    click(1600,905,draw_grid);
+    click(380,606,draw_grid);
     // At the 500 m cursor neither selected lap has any recorded speed.
     inspect(920,260,draw_grid);
     check(labels.contains("X  --") && labels.contains("Y  --") && labels.contains("--"));
