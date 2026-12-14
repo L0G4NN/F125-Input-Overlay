@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+_No changes yet._
+
+## 0.6.1 — F6 comparison and racing-line fixes
+
 - Fix pit-lane filtering and finish-line placement on the recorded racing line. Discard unmatched position data after interruptions.
 - Keep Field comparisons progressing as laps finish. Skip empty cars and reuse unchanged drivers’ results.
 - Match Dominance winners and margins to the precision shown on screen. Anchor turn labels at their estimated positions and cache the map geometry.
