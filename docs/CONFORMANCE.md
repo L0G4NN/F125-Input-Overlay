@@ -31,3 +31,7 @@ Install the `.swoftyaddon` on the Addons page (or `swofty addons install FILE`),
 See the [multi-driver guide](MULTI_DRIVER_REVIEW.md) for review controls, storage and validation.
 
 The optional CPU timing probes use the profiling exports verified against Swofty v1.10.54 (`fb0a8f3`). The addon resolves and registers the probes at load when the exports are available. Each paint uses the current profiling setting, which defaults to off. See [late-race stutter capture](TEST_PLAN.md#late-race-stutter-capture).
+
+### 0.5.7 review panel
+
+Synthetic panel tests cover both delta modes, all six pages, separate lanes, open selectors and the vertex limit. The recorder allocation is unchanged. Windows launcher import and in-game frame times remain unverified.

@@ -4,6 +4,12 @@
 
 _No changes yet._
 
+## 0.5.7 — F6 graph clarity
+
+- Increase F6 detail to 352 columns when the drawing budget allows. Dense comparisons retain spikes and gaps at 176 columns.
+- Match Gear to Speed’s 16 m peak values and axis scale. Give the other upper graphs 20 more pixels, add quarter-scale pedal labels and integer gears, and adapt ERS, slip and height grids to the data.
+- Include the Speed difference / lap delta header switch from 0.5.6.
+
 ## 0.5.6 — Speed page controls
 
 - Move the lap delta toggle beside the lower graph title on F6 Speed. The button stays in place when switching back to speed difference.

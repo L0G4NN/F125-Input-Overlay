@@ -7,6 +7,21 @@ using namespace input_trace::review;
 using namespace fixture;
 void check(bool ok,const char* why) { if(!ok) {std::cerr<<why<<'\n'; std::abort();} }
 int main() {
+    {
+        Plot dense;
+        for(auto& row:dense.series) for(int i=0;i<int(Plot::columns);++i)
+            row[i].include(0,1,i==3?-1:i-1);
+        dense.series[0][0].include(0,5,0);
+        dense.fit_geometry(false,false);
+        check(dense.width==176 && dense.series[0][0].hi==5 && dense.series[0][0].last==1,
+              "dense fallback keeps transient peaks and exit values");
+        check(dense.series[0][1].broken && dense.series[0][2].previous==1,
+              "collapsed gaps stay broken and subsequent links use the reduced width");
+        Plot flat;
+        for(auto& row:flat.series) for(int i=0;i<int(Plot::columns);++i) row[i].include(1,1,i-1);
+        flat.fit_geometry(false,false);
+        check(flat.width==352,"full resolution fits four continuous flat traces");
+    }
     MultiRecorder r; const auto& player=r.driver(0); check(r.initialize(),"pool init"); r.accept(session(),0);
     pair(r,1,0,1,.01f); pair(r,1,1,2,.02f,true,.1f,1); pair(r,1,1.5f,3,.03f,false,1,0);
     // Advance all the way to the line without a source gap.
@@ -32,15 +47,15 @@ int main() {
         sample(2,14,500,89900); sample(2,18,580); sample(2,32,660);
         sample(3,0,0,90100);
         Plot q;
-        q.build_speed(car,0,car,1,0,176,true);
+        q.build_speed(car,0,car,1,0,Plot::columns,true);
         check(q.series[1][16].valid && q.series[1][16].hi==-.120f,"compare elapsed clocks at 16 m");
         check(!q.series[1][32].valid,"never interpolate a transport gap");
-        q.build_speed(car,1,car,0,0,176,true);
+        q.build_speed(car,1,car,0,0,Plot::columns,true);
         check(q.series[1][16].hi==.120f,"swapping laps reverses the timing sign");
-        q.build_speed(car,0,car,0,0,176,true);
+        q.build_speed(car,0,car,0,0,Plot::columns,true);
         check(q.series[1][16].valid && q.series[1][16].hi==0,"same lap has a real zero");
         q.build_speed(car,0,car,1,980,1000,true);
-        check(q.series[1][175].valid && q.series[1][175].hi==-.2f,"use final lap times at the line");
+        check(q.series[1][Plot::columns-1].valid && q.series[1][Plot::columns-1].hi==-.2f,"use final lap times at the line");
     }
     // Sparse 2 m bins at racing speed still form a connected trace, but a
     // real telemetry gap cannot be bridged.
@@ -73,17 +88,19 @@ int main() {
         speed(1,48,120);speed(1,64,0);
         speed(2,0,325);speed(2,16,315);speed(2,48,130);speed(2,64,0);
         speed(3,0,0);
-        Plot q;q.build_speed(driver,0,driver,1,0,176);
+        Plot q;q.build_speed(driver,0,driver,1,0,Plot::columns);
         check(q.series[0][0].first==335 && q.series[2][0].first==325,"individual bin peaks");
         check(q.series[1][0].first==10 && q.series[1][16].first==-15,"signed peak differences");
         check(q.low[0]==0 && q.high[0]==335 && q.low[1]==-15 && q.high[1]==15,"zero-based speed and symmetric delta axes");
         check(q.series[1][16].previous==0 && !q.series[1][32].valid && q.series[1][48].previous==-1,
               "missing opponent bin breaks only delta coverage");
         check(q.series[1][64].valid && q.series[1][64].first==0,"both stopped gives a measured zero");
-        q.build_speed(driver,0,driver,1,0,16384);
+        q.build_speed(driver,0,driver,1,0,32768);
         check(q.series[1][0].lo==-15 && q.series[1][0].hi==10 && q.series[1][0].broken,
               "screen aggregation retains actual paired differences and gaps");
-        q.build_speed(driver,0,driver,-1,0,176);
+        q.build(driver,0,1,0,Plot::columns,0,1);
+        check(q.series[0][0].lo==335 && q.series[0][0].hi==335,"Gear uses the same speed peaks");
+        q.build_speed(driver,0,driver,-1,0,Plot::columns);
         check(q.series[0][0].valid && !q.series[1][0].valid && !q.series[2][0].valid,
               "primary lap alone has no difference");
     }

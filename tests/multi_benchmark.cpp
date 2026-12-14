@@ -39,7 +39,8 @@ int main() {
         for(unsigned j=0;j<1000;++j) {
             if(cars==1) plot.build(r->driver(0),0,1,0,1000,4,8);
             else plot.build(r->driver(0),0,r->driver(1),0,0,1000);
-            sink=plot.series[j%4][j%Plot::columns].hi;
+            plot.fit_geometry(false,false);
+            sink=plot.series[j%4][j%plot.width].hi;
         }
         std::cout<<"  X/Y plot rebuild "<<std::chrono::duration<double,std::micro>(Clock::now()-start_plot).count()/1000<<" us; allocations "<<allocations-before_plot<<'\n';
         if(allocations!=before_plot)return 3;
