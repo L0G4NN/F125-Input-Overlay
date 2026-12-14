@@ -47,6 +47,22 @@ void check(bool ok,std::source_location where=std::source_location::current()) {
 }
 }
 int main() {
+    // Exercise all circuit/resolution combinations and both ends of the strip.
+    MapGeometry geometry;
+    Dominance layout;
+    unsigned epoch=0;
+    for(const auto& circuit:circuits) for(unsigned n:{24u,48u,96u}) {
+        layout.length=float(circuit.length);layout.count=n;
+        unsigned bins=(circuit.length+15)/16;
+        for(unsigned i=0;i<=n;++i) layout.bounds[i]=(bins*i+n/2)/n;
+        geometry.prepare(layout,circuit.path,&circuit,++epoch);
+        check(geometry.lines<=288 && geometry.lines>=192);
+        check(geometry.owners[0]==0 && geometry.owners[geometry.lines-1]==n-1);
+        check(geometry.hit(geometry.points[0].x,geometry.points[0].y)==0);
+        check(geometry.hit(-500,-500)==-1);
+    }
+    geometry.prepare(layout,nullptr,nullptr,epoch);
+    check(geometry.lines==0);
     MultiRecorder r;check(r.initialize());r.accept(fixture::session(),0);
     fixture::pair(r,1,0,1,.01f);fixture::pair(r,1,998,2,.02f);r.accept(fixture::meta(2,0,3,.03f),.03);
     SwoftyOverlay ov{};ov.input=read_input;ov.focus=focus;ov.size=size;ov.rect=rect;ov.line=line;ov.text=text;

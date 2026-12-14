@@ -5,10 +5,12 @@ namespace input_trace::review {
 enum class Mode { Time, Speed, Energy, Field };
 struct Segment {
     float ms=-1,energy=-1,entry=-1,minimum=-1,exit=-1;
-    float value(Mode mode,float metres) const {
-        if(mode==Mode::Energy) return energy;
-        if(mode==Mode::Speed && ms>0) return metres*3600.f/ms;
-        return ms;
+    // Compare and subtract in display units: ms, tenths of km/h or kJ.
+    // A sub-unit gap must not produce a winner with a displayed zero margin.
+    double units(Mode mode,float metres) const {
+        if(mode==Mode::Energy) return energy<0?-1:std::round(energy*1000.);
+        if(mode==Mode::Speed && ms>0) return std::round(metres*36000./ms);
+        return std::round(ms);
     }
 };
 inline const Lap* selected_lap(const Recorder& r,int index) {
@@ -67,6 +69,7 @@ struct Comparison {
     unsigned lap{},entries{};
     void consider(float ms,unsigned car,unsigned number) {
         if(ms<=0) return;
+        ms=std::round(ms);
         ++entries;
         if(best<0 || ms<best) {
             runner=best;best=ms;winner=int(car);lap=number;
@@ -85,63 +88,94 @@ struct Dominance {
     };
     std::optional<Key> key;
     Comparison sections[96]{};
+    struct Best {float ms{};unsigned lap{};};
+    Best fastest[field_size][96]{};
+    std::uint32_t dirty{};
     unsigned bounds[97]{},count{},field_car{};
     unsigned wins[22]{};
     float length{};
     float distance(unsigned i) const {return std::min(length,16.f*bounds[i]);}
-    bool pending() const {return key && key->mode==Mode::Field && field_car<22;}
-    bool update(const MultiRecorder& r,unsigned xd,int x,unsigned yd,int y,Mode mode,unsigned requested) {
-        const unsigned bins=unsigned(std::ceil(r.length()/16));
-        Key view{r.generation(),xd,yd,x,y,mode,std::min({bins,requested,96u})};
-        for(unsigned car=0;car<22;++car) {
-            auto& d=r.driver(car);
-            view.sizes[car]=unsigned(d.size());view.revisions[car]=d.results_revision();
-        }
-        const bool rebuild=view!=key;
-        if(rebuild) {
-            key=view;count=view.count;length=r.length();field_car=0;
-            std::fill_n(wins,22,0u);
-            if(!count) return true;
-            for(unsigned i=0;i<=count;++i) bounds[i]=(bins*i+count/2)/count;
-            const auto& a=r.driver(xd);const auto& b=r.driver(yd);
-            for(unsigned i=0;i<count;++i) {
-                auto& q=sections[i];q={};
-                if(mode==Mode::Field) continue;
-                q.x=measure(a,selected_lap(a,x),bounds[i],bounds[i+1]);
-                q.y=measure(b,selected_lap(b,y),bounds[i],bounds[i+1]);
-                float metres=distance(i+1)-distance(i);
-                float vx=q.x.value(mode,metres),vy=q.y.value(mode,metres);
-                if(vx<0 || vy<0) continue;
-                float scale=mode==Mode::Speed?10.f:mode==Mode::Energy?1000.f:1.f;
-                float delta=std::round(vx*scale)-std::round(vy*scale);
-                if(mode==Mode::Time) delta=-delta;
-                q.winner=delta==0?-2:delta>0?0:1;
-                if(q.winner>=0) ++wins[q.winner];
+    bool pending() const {return dirty!=0;}
+    // Recompute only changed cars. A new finish elsewhere must not restart
+    // the scan, nor should the X/Y selectors invalidate the whole field.
+    bool update_field(const MultiRecorder& r,bool reset) {
+        for(unsigned car=0;car<field_size;++car) {
+            const auto& d=r.driver(car);
+            if(reset || key->sizes[car]!=d.size() || key->revisions[car]!=d.results_revision()) {
+                key->sizes[car]=unsigned(d.size());
+                key->revisions[car]=d.results_revision();
+                if(d.size()) dirty|=1u<<car;
+                else dirty&=~(1u<<car);
             }
         }
-        // Bound the all-laps search to one car per paint. Never show provisional winners.
-        if(!pending() || !count) return rebuild;
-        unsigned car=field_car++;
-        const auto& d=r.driver(car);
-        float best[96]{};
-        unsigned number[96]{};
+        if(!dirty) return reset;
+        while(!(dirty & (1u<<field_car))) field_car=(field_car+1)%field_size;
+        unsigned car=field_car;
+        field_car=(field_car+1)%field_size;
+        dirty&=~(1u<<car);
+        auto& d=r.driver(car);
+        auto& row=fastest[car];
+        std::fill_n(row,count,Best{});
         for(std::size_t j=0;j<d.size();++j) {
             const auto& lap=d.lap(j);
             if(lap.invalid || lap.limited || lap.out || lap.in || !lap.time_ms) continue;
             for(unsigned i=0;i<count;++i) {
                 float ms=measure(d,&lap,bounds[i],bounds[i+1],true).ms;
-                if(ms>0 && (!number[i] || ms<best[i])) {best[i]=ms;number[i]=lap.number;}
+                if(ms>0 && (!row[i].lap || ms<row[i].ms)) row[i]={ms,lap.number};
             }
         }
-        for(unsigned i=0;i<count;++i) {
-            auto& q=sections[i];
-            q.consider(best[i],car,number[i]);
-            if(!pending()) {
+        if(!pending()) {
+            std::fill_n(wins,field_size,0u);
+            for(unsigned i=0;i<count;++i) {
+                auto& q=sections[i];q={};
+                for(unsigned c=0;c<field_size;++c) if(key->sizes[c]) {
+                    const auto& best=fastest[c][i];
+                    q.consider(best.ms,c,best.lap);
+                }
                 if(q.entries<2) q.winner=-1;
                 if(q.winner>=0) ++wins[q.winner];
             }
         }
         return true;
+    }
+    bool update(const MultiRecorder& r,unsigned xd,int x,unsigned yd,int y,Mode mode,unsigned requested) {
+        const unsigned bins=unsigned(std::ceil(r.length()/16));
+        const unsigned n=std::min({bins,requested,96u});
+        const bool field=mode==Mode::Field;
+        if(field && key && key->mode==mode && key->generation==r.generation() && count==n && n)
+            return update_field(r,false);
+        Key view{r.generation(),xd,yd,x,y,mode,n};
+        if(!field) for(auto car:{xd,yd}) {
+            auto& d=r.driver(car);
+            view.sizes[car]=unsigned(d.size());view.revisions[car]=d.results_revision();
+        }
+        const bool rebuild=view!=key;
+        if(rebuild) {
+            key=view;count=n;length=r.length();field_car=dirty=0;
+            std::fill_n(wins,field_size,0u);
+            if(!count) return true;
+            for(unsigned i=0;i<=count;++i) bounds[i]=(bins*i+count/2)/count;
+            if(field) {
+                std::fill_n(sections,count,Comparison{});
+                return update_field(r,true);
+            }
+            const auto& a=r.driver(xd);const auto& b=r.driver(yd);
+            const auto* lx=selected_lap(a,x);
+            const auto* ly=selected_lap(b,y);
+            for(unsigned i=0;i<count;++i) {
+                auto& q=sections[i];q={};
+                q.x=measure(a,lx,bounds[i],bounds[i+1]);
+                q.y=measure(b,ly,bounds[i],bounds[i+1]);
+                float metres=distance(i+1)-distance(i);
+                double vx=q.x.units(mode,metres),vy=q.y.units(mode,metres);
+                if(vx<0 || vy<0) continue;
+                double delta=vx-vy;
+                if(mode==Mode::Time) delta=-delta;
+                q.winner=delta==0?-2:delta>0?0:1;
+                if(q.winner>=0) ++wins[q.winner];
+            }
+        }
+        return rebuild;
     }
 };
 }

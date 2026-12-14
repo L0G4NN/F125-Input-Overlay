@@ -31,6 +31,7 @@ struct RacingLine {
     Point path[192]{};
     bool seen[192]{},ready{};
     unsigned count{};
+    void gap() {for(auto& a:pairs) a={};}
     void accept(std::span<const unsigned char> p,const Pedals& h,unsigned length) {
         if(ready || length<1000) return;
         auto& a=pairs[h.frame%8];
@@ -43,14 +44,17 @@ struct RacingLine {
         } else {
             auto b=p.data()+29+57*h.player;
             a.d=f32(b+20);
-            a.lap=a.d>=0 && a.d<length && b[30]==0 && b[44]!=0 && b[44]<=4 &&
+            // LapData +28..31 is safety-car delta. Pit status follows lap number.
+            a.lap=a.d>=0 && a.d<length && b[34]==0 && b[44]!=0 && b[44]<=4 &&
                 b[45]>=2 && b[45]<=7 && b[33]!=0;
             a.lt=float(h.time);
         }
         if(!a.motion || !a.lap || std::abs(a.mt-a.lt)>.1f) return;
+        a.motion=a.lap=false;
         const float step=length/192.f;
-        const unsigned i=unsigned(a.d/step+.5f)%192;
-        if(std::abs(a.d-i*step)>std::min(5.f,step*.32f)) return;
+        const unsigned nearest=unsigned(a.d/step+.5f);
+        if(std::abs(a.d-nearest*step)>std::min(5.f,step*.32f)) return;
+        const unsigned i=nearest%192;
         path[i]=a.pos;
         if(!seen[i]) {seen[i]=true;++count;}
         if(count!=192) return;

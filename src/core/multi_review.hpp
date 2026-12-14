@@ -94,8 +94,12 @@ public:
         identity_known_={};length_=0;sectors_={};capacity_=0;active_storage_=0;
         ++generation_;
     }
-    void transport_gap() {for(auto& r:cars_) r.transport_gap();}
-    void set_recording(bool on) {for(auto& r:cars_) r.set_recording(on);}
+    void transport_gap() {line_.gap();for(auto& r:cars_) r.transport_gap();}
+    void set_recording(bool on) {
+        if(recording()==on) return;
+        line_.gap();
+        for(auto& r:cars_) r.set_recording(on);
+    }
     bool available() const {return bool(pool_) && bool(extra_);}
     bool recording() const {return local().recording();}
     bool session_ready() const {return session_;}
@@ -176,7 +180,7 @@ public:
         if(!session_ || h.player!=player_ || h.session!=uid_) return;
         // A delayed roster or car packet can share the UID of a prior track layout.
         if(newer(first_session_frame_,h.frame)) return;
-        if(recording() && (p[6]==0 || p[6]==2)) line_.accept(p,h,length_);
+        if(available() && recording() && (p[6]==0 || p[6]==2)) line_.accept(p,h,length_);
         if(p[6]==0) return;
         if(p[6]==4) {
             std::array<Participant,22> next{};
@@ -246,6 +250,7 @@ private:
         if(identity_known_[i] && frame!=identity_frame_[i] && !newer(frame,identity_frame_[i])) return;
         auto before=cars_[i].generation();cars_[i].accept(p,wall,h);
         if(cars_[i].generation()!=before) {
+            line_.gap();
             // Per-car validation has established a real rewind. All other cars
             // must await their own target metadata, including missing/inactive cars.
             for(unsigned j=0;j<22;++j) if(j!=i) cars_[j].request_rewind(h);

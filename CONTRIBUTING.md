@@ -1,6 +1,6 @@
 # Contributing
 
-Keep changes focused on the throttle/brake overlay.
+Keep changes focused on the live pedal overlay and F6 telemetry review.
 
 Use main for reviewed work and dev for ongoing implementation. Branch protection is not configured by this document.
 Use small pull requests from dev or a focused topic branch. Do not merge a PR simply because its code compiles.

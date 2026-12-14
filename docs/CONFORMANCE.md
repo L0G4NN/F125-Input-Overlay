@@ -39,3 +39,7 @@ Synthetic panel tests cover both delta modes, all six pages, separate lanes, ope
 ### 0.6.0 review
 
 Synthetic tests cover 27 layout lookups, local position pairing, mini-sector timing and gaps, ERS privacy, field ranking, debug toggling, pinning and the drawing budget. The Linux replay retained 1,540 detailed laps over 70 laps at 7,004 m and 1,716 over 78 laps at 3,337 m. Recorder backing plus state measured 200,041,384 bytes. Swofty import, corner alignment, focus behaviour and in-game performance remain unverified.
+
+### F6 review audit
+
+Synthetic regressions cover pit status, paired motion across interruptions, the start/finish boundary, counter resets, rounded margins, Field updates during lap finishes and map drawing at all three resolutions across 27 layouts. Two deterministic fuzz runs exercised 300,000 cases each. Dense replays retained 1,540 traces at Spa and 1,716 at Monaco across 22 cars. These checks do not establish in-game performance.

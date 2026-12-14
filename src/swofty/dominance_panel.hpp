@@ -9,12 +9,94 @@ inline unsigned team_colour(unsigned id,unsigned car) {
     if(id>=185 && id<=194) id-=185;
     return id<10?teams[id]:teams[car%10];
 }
+// The layout is in logical panel coordinates. Mouse motion, lap changes,
+// resizing and team colours do not change the circuit or its turn positions.
+struct MapGeometry {
+    struct Part {Point end;float inv;bool hairpin;};
+    Point points[289]{},placed[32]{};
+    Part parts[288]{};
+    unsigned owners[288]{},lines{},generation{},count{};
+    const Point* source{};
+    void prepare(const Dominance& data,const Point* path,const Circuit* circuit,unsigned epoch) {
+        unsigned n=data.count;
+        if(source==path && generation==epoch && count==n) return;
+        source=path;generation=epoch;count=n;lines=0;
+        if(!path || !n) return;
+        float left=path[0].x,right=left,top=path[0].y,bottom=top;
+        for(int i=1;i<192;++i) {
+            left=std::min(left,path[i].x);right=std::max(right,path[i].x);
+            top=std::min(top,path[i].y);bottom=std::max(bottom,path[i].y);
+        }
+        bool rotate=bottom-top>right-left;
+        float w=rotate?bottom-top:right-left,h=rotate?right-left:bottom-top;
+        float scale=std::min(990.f/std::max(.01f,w),410.f/std::max(.01f,h));
+        auto point=[&](float u) {
+            unsigned k=unsigned(u);
+            auto a=path[k%192],b=path[(k+1)%192];
+            float px=(a.x+(b.x-a.x)*(u-k)-(left+right)/2)*scale;
+            float py=(a.y+(b.y-a.y)*(u-k)-(top+bottom)/2)*scale;
+            return Point{580+(rotate?-py:px),464+(rotate?px:py)};
+        };
+
+        points[0]=point(0);
+        for(unsigned i=0;i<n;++i) {
+            float start=data.distance(i)*192/data.length;
+            float finish=i+1==n?192.f:data.distance(i+1)*192/data.length;
+            for(unsigned j=unsigned(start)+1;;++j) {
+                auto a=points[lines],b=point(std::min(float(j),finish));
+                owners[lines]=i;points[++lines]=b;
+                float dx=b.x-a.x,dy=b.y-a.y;
+                const float len2=std::max(.001f,dx*dx+dy*dy);
+                auto& part=parts[lines-1];
+                part.inv=1.f/len2;
+                float overlap=1.25f/std::max(1.f,std::sqrt(len2));
+                part.end={b.x+overlap*dx,b.y+overlap*dy};
+                if(j>=finish) break;
+            }
+        }
+        for(unsigned i=0;i<lines;++i) {
+            auto a=points[i],b=points[i+1],next=points[(i+2)%lines];
+            parts[i].hairpin=(b.x-a.x)*(next.x-b.x)+(b.y-a.y)*(next.y-b.y)<0;
+        }
+        if(circuit) {
+            std::fill_n(placed,32,Point{});
+            for(unsigned i=0;i<circuit->turns;++i) {
+                auto p=point(circuit->markers[i]*(192.f/1000));
+                for(int j=0;j<8;++j) {
+                    float xx=p.x+std::cos(j*.785398f)*33-11,yy=p.y+std::sin(j*.785398f)*28-8;
+                    bool fits=xx>=30 && xx<=1110 && yy>=221 && yy<719;
+                    for(unsigned l=0;l<i;++l)
+                        if(std::abs(placed[l].x-xx)<34 && std::abs(placed[l].y-yy)<18) fits=false;
+                    for(unsigned l=0;l<lines && fits;++l)
+                        if(std::abs(points[l].x-xx-11)<22 && std::abs(points[l].y-yy-8)<17) fits=false;
+                    if(fits) {
+                        placed[i]={xx,yy};break;
+                    }
+                }
+            }
+        }
+    }
+    int hit(float mx,float my) const {
+        float nearest=18*18;
+        int hover=-1;
+        for(unsigned i=0;i<lines;++i) {
+            auto a=points[i],b=points[i+1];
+            float dx=b.x-a.x,dy=b.y-a.y;
+            float t=std::clamp(((mx-a.x)*dx+(my-a.y)*dy)*parts[i].inv,0.f,1.f);
+            float ex=mx-a.x-t*dx,ey=my-a.y-t*dy;
+            float d=ex*ex+ey*ey;
+            if(d<nearest) {nearest=d;hover=int(owners[i]);}
+        }
+        return hover;
+    }
+};
 struct MapPanel {
+    MapGeometry geometry;
     Dominance data;
     Mode mode{};
     unsigned resolution=24;
     int pinned=-1;
-    void clear() {pinned=-1;data.key.reset();}
+    void clear() {pinned=-1;data.key.reset();geometry.source=nullptr;geometry.lines=0;}
     template<class Button>
     bool paint(ReviewDraw& draw,const MultiRecorder& r,unsigned xd,int x,unsigned yd,int y,
                Button button,float mx,float my,bool click,bool modal,Diagnostics* debug) {
@@ -58,39 +140,13 @@ struct MapPanel {
         int hover=-1;
         if(!modal && mx>=22 && mx<1778 && my>=795 && my<=855)
             hover=std::min(int(n)-1,int((mx-22)/cell));
-        Point points[289]{};
-        unsigned owners[288]{},lines=0;
+        geometry.prepare(data,path,circuit,r.generation());
+        const auto& points=geometry.points;
+        const auto& owners=geometry.owners;
+        const auto lines=geometry.lines;
         if(path) {
-            float left=path[0].x,right=left,top=path[0].y,bottom=top;
-            for(int i=1;i<192;++i) {
-                left=std::min(left,path[i].x);right=std::max(right,path[i].x);
-                top=std::min(top,path[i].y);bottom=std::max(bottom,path[i].y);
-            }
-            bool rotate=bottom-top>right-left;
-            float w=rotate?bottom-top:right-left,h=rotate?right-left:bottom-top;
-            float scale=std::min(990.f/std::max(.01f,w),410.f/std::max(.01f,h));
-            auto point=[&](float u) {
-                unsigned k=unsigned(u);
-                auto a=path[k%192],b=path[(k+1)%192];
-                float px=(a.x+(b.x-a.x)*(u-k)-(left+right)/2)*scale;
-                float py=(a.y+(b.y-a.y)*(u-k)-(top+bottom)/2)*scale;
-                return Point{580+(rotate?-py:px),464+(rotate?px:py)};
-            };
-            float nearest=18*18;
-            points[0]=point(0);
-            for(unsigned i=0;i<n;++i) {
-                float start=data.distance(i)*192/data.length;
-                float finish=i+1==n?192.f:data.distance(i+1)*192/data.length;
-                for(unsigned j=unsigned(start)+1;;++j) {
-                    auto a=points[lines],b=point(std::min(float(j),finish));
-                    owners[lines]=i;points[++lines]=b;
-                    float dx=b.x-a.x,dy=b.y-a.y;
-                    float t=std::clamp(((mx-a.x)*dx+(my-a.y)*dy)/std::max(.001f,dx*dx+dy*dy),0.f,1.f);
-                    float ex=mx-a.x-t*dx,ey=my-a.y-t*dy;
-                    if(!modal && ex*ex+ey*ey<nearest) {nearest=ex*ex+ey*ey;hover=int(i);}
-                    if(j>=finish) break;
-                }
-            }
+            if(!modal && mx>=30 && mx<=1130 && my>=220 && my<=720)
+                hover=geometry.hit(mx,my);
             text(623,190,measured?"Recorded racing line":"Approximate circuit outline",muted,16);
         } else text(64,332,"Map unavailable. Use the mini-sector strip below.",muted);
         if(click && hover>=0) pinned=pinned==hover?-1:hover;
@@ -98,42 +154,22 @@ struct MapPanel {
         unsigned selected=unsigned(pinned>=0?pinned:hover>=0?hover:0);
         for(int pass=0;pass<2;++pass) for(unsigned i=0;i<lines;++i) {
             auto a=points[i],b=points[i+1];
-            float overlap=1.25f/std::max(1.f,std::hypot(b.x-a.x,b.y-a.y));
+            auto& part=geometry.parts[i];
             const auto tint=pass?colour(owners[i]):owners[i]==selected?white:0x11151aff;
-            draw.line(a.x,a.y,b.x+overlap*(b.x-a.x),b.y+overlap*(b.y-a.y),pass?13:20,tint);
+            draw.line(a.x,a.y,part.end.x,part.end.y,pass?13:20,tint);
             // Close gaps between line quads around tight hairpins.
-            auto next=points[(i+2)%lines];
-            if((b.x-a.x)*(next.x-b.x)+(b.y-a.y)*(next.y-b.y)<0)
+            if(part.hairpin)
                 draw.rect(b.x-5,b.y-5,10,10,tint);
         }
         if(path) {
             auto p=points[0];
             for(int a=0;a<4;++a) for(int b=0;b<4;++b)
                 draw.rect(p.x-10+5*a,p.y-10+5*b,5,5,(a+b)%2?white:0x11151aff);
-            if(circuit) {
-                Point placed[32]{};
-                for(unsigned i=0;i<circuit->turns;++i) {
-                    float d=circuit->markers[i]*.001f*data.length;
-                    auto q=std::lower_bound(data.bounds+1,data.bounds+n+1,d/16.f);
-                    unsigned k=unsigned(q-data.bounds-1);
-                    unsigned a=0;
-                    while(a+1<lines && owners[a]<k) ++a;
-                    unsigned b=a;
-                    while(b<lines && owners[b]==k) ++b;
-                    auto p=points[a+unsigned((b-a)*(d-data.distance(k))/(data.distance(k+1)-data.distance(k)))];
-                    for(int j=0;j<8;++j) {
-                        float xx=p.x+std::cos(j*.785398f)*33-11,yy=p.y+std::sin(j*.785398f)*28-8;
-                        bool fits=xx>=30 && xx<=1110 && yy>=221 && yy<719;
-                        for(unsigned l=0;l<i;++l)
-                            if(std::abs(placed[l].x-xx)<34 && std::abs(placed[l].y-yy)<18) fits=false;
-                        for(unsigned l=0;l<lines && fits;++l)
-                            if(std::abs(points[l].x-xx-11)<22 && std::abs(points[l].y-yy-8)<17) fits=false;
-                        if(fits) {
-                            placed[i]={xx,yy};std::snprintf(buf,sizeof buf,"T%u",i+1);
-                            text(xx,yy,buf,muted,15);break;
-                        }
-                    }
-                }
+            if(circuit) for(unsigned i=0;i<circuit->turns;++i) {
+                auto pos=geometry.placed[i];
+                if(pos.x==0) continue;
+                std::snprintf(buf,sizeof buf,"T%u",i+1);
+                text(pos.x,pos.y,buf,muted,15);
             }
         }
         text(22,755,"Mini-sectors in lap order",white,20);
@@ -151,7 +187,7 @@ struct MapPanel {
         auto& q=data.sections[selected];
         float from=data.distance(selected),to=data.distance(selected+1);
         text(1196,153,field?"Field dominance":"Lap comparison",white,25);
-        if(data.pending()) {label(1196,206,muted,"Checking car %u of 22",data.field_car+1);return rebuilt;}
+        if(data.pending()) {label(1196,206,muted,"Drivers remaining: %u",unsigned(std::popcount(data.dirty)));return rebuilt;}
         if(!field) {
             auto lx=selected_lap(r.driver(xd),x),ly=selected_lap(r.driver(yd),y);
             if(lx && ly && lx->time_ms && ly->time_ms) {
@@ -178,20 +214,21 @@ struct MapPanel {
             } else text(1196,434,q.winner==-2?"Joint fastest":"Not enough comparable laps",muted);
         } else {
             const char* unit=mode==Mode::Time?"s":mode==Mode::Speed?"km/h":"MJ";
-            float vx=q.x.value(mode,to-from),vy=q.y.value(mode,to-from);
+            const double unit_size=mode==Mode::Speed?.1:.001;
+            double vx=q.x.units(mode,to-from),vy=q.y.units(mode,to-from);
             for(int j=0;j<2;++j) {
-                float v=j?vy:vx;
+                double v=j?vy:vx;
                 unsigned col=j?amber:cyan;
                 const auto& s=j?q.y:q.x;
                 float yy=381+105*j;
                 if(v>=0) label(1196,yy,col,"%c     %.*f %s",j?'Y':'X',mode==Mode::Speed?1:3,
-                    mode==Mode::Time?v*.001:v,unit);
+                    v*unit_size,unit);
                 else label(1196,yy,col,"%c     --",j?'Y':'X');
                 if(s.minimum>=0) label(1196,yy+33,muted,"First peak  %.0f     Min  %.0f     Last peak  %.0f km/h",s.entry,s.minimum,s.exit);
             }
             if(q.winner<0) text(1196,604,q.winner==-2?"Equal at displayed precision":"Missing or interrupted data",muted);
             else label(1196,604,colour(selected),"%c   +%.*f %s  %s",q.winner?'Y':'X',mode==Mode::Speed?1:3,
-                std::abs(vx-vy)*(mode==Mode::Time?.001:1.),unit,mode==Mode::Time?"gained":mode==Mode::Energy?"deployed":"faster");
+                std::abs(vx-vy)*unit_size,unit,mode==Mode::Time?"gained":mode==Mode::Energy?"deployed":"faster");
             if(mode==Mode::Energy) text(1196,668,"From cumulative ERS samples. Restricted data stays blank.",muted,16);
         }
         return rebuilt;

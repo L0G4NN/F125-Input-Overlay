@@ -10,6 +10,10 @@ Swofty loads the Windows addon and supplies lifecycle events, settings, draw cal
 | `src/core/multi_review.hpp`, `lap_review.hpp` | Manage the session, participant identity, track-sized storage, per-car lap lifecycle and final timing |
 | `src/core/extended.hpp`, `bin_block.hpp` | Pair channels with same-frame distance and retain extrema and continuity in fixed storage |
 | `src/core/review_plot.hpp`, `src/swofty/review_panel.hpp` | Aggregate the two selected laps by distance and handle review controls, paint and focus |
+| `src/core/circuit.hpp`, `circuits.inc` | Match circuit outlines and turn estimates. Pair local motion and on-track lap distance by frame. |
+| `src/core/dominance.hpp`, `src/swofty/dominance_panel.hpp` | Compare mini-sectors and cache map geometry. Field scans one changed driver per paint and displays winners once the scan finishes. |
+
+The optional F6 debug strip reports recorder usage, drawing counts and callback timing. It does not add a live HUD or measure GPU frame rate.
 
 ## Live history
 
