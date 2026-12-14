@@ -1,0 +1,60 @@
+name: Publish and verify Input Overlay 0.5.6
+on:
+  push:
+    branches: [publish/input-overlay-0.5.6]
+permissions:
+  contents: read
+env:
+  SOURCE: 537c83e4c54672a0f8931b406016d6c571630a8d
+  TAG: Release-0.5.6
+  GH_REPO: L0G4NN/F125-Input-Overlay
+jobs:
+  publish:
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Retrieve validated main build for the exact merge commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in {1..60}; do
+            id=$(gh run list --workflow build-release.yml --branch main --commit "$SOURCE" --event push --json databaseId --jq '.[0].databaseId // empty')
+            if [ -n "$id" ]; then
+              result=$(gh run view "$id" --json conclusion --jq '.conclusion')
+              if [ "$result" = success ]; then
+                gh run download "$id" --name "F125-Input-Overlay-$SOURCE" --dir dist
+                exit 0
+              fi
+              if [ -n "$result" ] && [ "$result" != null ]; then echo "$result"; exit 1; fi
+            fi
+            sleep 10
+          done
+          exit 1
+      - name: Publish versioned packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cmp dist/F125-Input-Overlay-0.5.6.{zip,swoftyaddon}
+          cat > notes.md <<'NOTES'
+          On **F6 → Speed**, the toggle has moved from the bottom-right corner to beside **Speed difference**. Choose **Show lap delta (s)** to see cumulative time gained or lost. Negative means X is ahead, positive means Y is ahead. Switch back to speed difference without losing zoom or lap selection.
+
+          The graph compares lap clocks at 16 m markers and uses the recorded lap times at the finish. Missing timing leaves gaps. The existing recorder budget and lap quotas are preserved.
+
+          **Install** by importing the .swoftyaddon into Swofty Launcher. The ZIP contains the same package. Windows x64, experimental, offline use. In-game validation is pending.
+          NOTES
+          gh release create "$TAG" dist/F125-Input-Overlay-0.5.6.{swoftyaddon,zip} --target "$SOURCE" --title 'F1 25 Input Overlay 0.5.6 — Lap delta control' --notes-file notes.md --latest
+      - name: Verify published downloads against the validated build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json url,isDraft,assets
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$SOURCE"
+          gh release download "$TAG" --dir downloaded
+          for f in dist/*; do cmp "$f" "downloaded/${f##*/}"; done
+          sha256sum downloaded/*
