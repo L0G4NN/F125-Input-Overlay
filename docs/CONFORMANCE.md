@@ -35,3 +35,7 @@ The optional CPU timing probes use the profiling exports verified against Swofty
 ### 0.5.7 review panel
 
 Synthetic panel tests cover both delta modes, all six pages, separate lanes, open selectors and the vertex limit. The recorder allocation is unchanged. Windows launcher import and in-game frame times remain unverified.
+
+### 0.6.0 review
+
+Synthetic tests cover 27 layout lookups, local position pairing, mini-sector timing and gaps, ERS privacy, field ranking, debug toggling, pinning and the drawing budget. The Linux replay retained 1,540 detailed laps over 70 laps at 7,004 m and 1,716 over 78 laps at 3,337 m. Recorder backing plus state measured 200,041,384 bytes. Swofty import, corner alignment, focus behaviour and in-game performance remain unverified.

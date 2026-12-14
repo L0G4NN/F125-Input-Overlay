@@ -17,7 +17,7 @@ using PedalBlock = BinBlock<PedalExtrema>;
 static_assert(sizeof(PedalBlock)==584 && 2*bins_per_lap<=UINT16_MAX);
 struct Lap {
     unsigned number{}, time_ms{}, slot{}, stamp{};
-    bool link_finish{}, invalid{}, partial{true}, limited{}, out{}, in{};
+    bool start_clock{},link_finish{}, invalid{}, partial{true}, limited{}, out{}, in{};
     float last{};
 };
 struct Meta {
@@ -52,6 +52,11 @@ public:
         if(!bins_ || l.limited || l.slot>=slots_ || i>=distance_bins_) return std::nullopt;
         return slot_blocks(l.slot)[i/block_width].read(l.stamp,i);
     }
+    std::size_t occupied_bytes(unsigned channels) const {
+        return (next_slot_-free_count_)*(blocks_per_slot_*sizeof(PedalBlock)+
+            channels*timing_blocks_*sizeof(ExtraBlock));
+    }
+    unsigned results_revision() const {return results_revision_;}
     bool recording() const { return recording_; }
     unsigned generation() const { return generation_; }
     bool fresh_lap(double now) const { return lap_seen_ && now>=lap_wall_ && now-lap_wall_<=.5; }
@@ -201,12 +206,12 @@ private:
             auto& lap=laps_[i];
             if(lap.number>history_count_) break;
             const unsigned ms=history_times_[lap.number-1];
-            if(!lap.time_ms && ms && ms<=3600000) lap.time_ms=ms;
+            if(!lap.time_ms && ms && ms<=3600000) {lap.time_ms=ms;++results_revision_;}
         }
     }
     void backfill_lap_time(const Meta& m) {
         if(count_ && !laps_[count_-1].time_ms && m.lap==laps_[count_-1].number+1)
-            laps_[count_-1].time_ms=m.last_ms;
+            {laps_[count_-1].time_ms=m.last_ms;++results_revision_;}
     }
     void truncate(const Meta& m) {
         Lap retained{}; bool found=active_ && current_.number==m.lap;
@@ -250,6 +255,7 @@ private:
         if(marker && ((continuous && prev.distance<target) || (!continuous && m.distance==target))) {
             const float crossing=continuous?prev.ms+(ms-prev.ms)*(target-prev.distance)/(m.distance-prev.distance):float(ms);
             const auto i=marker-1;
+            if(marker==1) current_.start_clock=continuous && prev.distance<16;
             auto& block=timing_slot(current_.slot)[i/block_width];
             block.record(current_.stamp,i,{crossing,crossing},previous<<1,true);
             previous=marker;
@@ -303,6 +309,7 @@ private:
     PedalBlock* bins_{};
     std::size_t blocks_per_slot_{};
     unsigned* stamp_{};
+    unsigned results_revision_{};
     unsigned slots_{},next_slot_{},distance_bins_{},free_count_{};
     std::array<unsigned,race_lap_limit+1> free_slots_{};
     ExtraStore extras_;

@@ -1,6 +1,6 @@
 # Roadmap
 
-The live HUD, five lap-review pages, driver comparison and bounded session recorder are implemented. See the [user guide](INSTALL.md) and [full-field replay results](MULTI_DRIVER_REVIEW.md#050-full-field-replay).
+The live HUD, seven lap-review pages, driver comparison and bounded session recorder are implemented. See the [user guide](INSTALL.md) and [full-field replay results](MULTI_DRIVER_REVIEW.md#050-full-field-replay).
 
 ## Outstanding validation
 

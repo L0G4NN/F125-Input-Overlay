@@ -1,5 +1,6 @@
 #pragma once
 #include "lap_review.hpp"
+#include "circuit.hpp"
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -88,6 +89,7 @@ public:
     }
     void reset() {
         for(auto& r:cars_) r.reset();
+        line_={};
         roster_={};present_={};roster_seen_=false;session_=false;opponents_fresh_=false;
         identity_known_={};length_=0;sectors_={};capacity_=0;active_storage_=0;
         ++generation_;
@@ -101,6 +103,15 @@ public:
     bool garage(double now) const {return local().garage(now);}
     bool on_track(double now) const {return local().on_track(now);}
     bool steering(double now,float& value) const {return local().steering(now,value);}
+    unsigned team(unsigned car) const {return roster_[car].active?roster_[car].team:255;}
+    const Circuit* circuit() const {return session_?circuit_for(track_,length_):nullptr;}
+    const RacingLine& racing_line() const {return line_;}
+    std::size_t occupied_bytes() const {
+        std::size_t bytes=0;
+        for(unsigned i=0;i<field_size;++i)
+            bytes+=cars_[i].occupied_bytes(i==player_?extra_channels:opponent_channels);
+        return bytes;
+    }
     float length() const {return length_;}
     float sector(unsigned i) const {return i<2?sectors_[i]:0;}
     unsigned generation() const {return generation_;}
@@ -165,6 +176,8 @@ public:
         if(!session_ || h.player!=player_ || h.session!=uid_) return;
         // A delayed roster or car packet can share the UID of a prior track layout.
         if(newer(first_session_frame_,h.frame)) return;
+        if(recording() && (p[6]==0 || p[6]==2)) line_.accept(p,h,length_);
+        if(p[6]==0) return;
         if(p[6]==4) {
             std::array<Participant,22> next{};
             if(!decode_participants(p,next) ||
@@ -246,6 +259,7 @@ private:
     std::array<bool,22> identity_known_{},present_{};
     std::array<Participant,22> roster_{};
     std::array<float,2> sectors_{};
+    RacingLine line_{};
     RetiredSessions retired_;
     std::optional<std::uint64_t> uid_;
     std::uint32_t session_frame_{},first_session_frame_{},roster_frame_{};

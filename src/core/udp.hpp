@@ -19,7 +19,7 @@ struct Pedals {
 // 22 car entries of 60 bytes, 3 trailing panel/gear bytes.
 // Zero entries are unsupported. Check the ID before indexing the size table.
 inline bool decode_review_header(std::span<const unsigned char> p, Pedals& out) {
-    static constexpr unsigned sizes[]{0,753,1285,0,1284,0,1352,1239,1042,0,0,1460,0,273};
+    static constexpr unsigned sizes[]{1349,753,1285,0,1284,0,1352,1239,1042,0,0,1460,0,273};
     if(p.size()<29 || p[6]>=std::size(sizes) || p.size()!=sizes[p[6]] ||
        (unsigned(p[0]) | unsigned(p[1])<<8)!=2025 || p[2]!=25 || p[5]!=1 ||
        p[27]>=22 || p[28]!=255) return false;

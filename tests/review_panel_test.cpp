@@ -110,7 +110,7 @@ int main() {
     auto before=input_calls;input={};paint(false);check(!p.open() && !focused && input_calls==before);
     // Fill the lap picker and plots, then count real draw calls against the
     // 16,384-vertex budget (six vertices per glyph, quad or line).
-    r.reset();auto session=fixture::session(0,0,6000);fixture::fp(session,745,300);fixture::fp(session,749,700);r.accept(session,0);unsigned frame=1;float time=0;
+    r.reset();auto session=fixture::session(0,0,6000);session[36]=20;fixture::fp(session,745,300);fixture::fp(session,749,700);r.accept(session,0);unsigned frame=1;float time=0;
     for(unsigned lap=1;lap<=13;++lap) {
         time+=.01f;r.accept(fixture::meta(lap,0,frame++,time,3,90000,true),time);
         if(lap==13) break;
@@ -147,7 +147,7 @@ int main() {
     check(amber && cyan);
     // Exercise every tab, with both cars, sectors and cursor in view.
     for(int page=0;page<6;++page) {
-        click(30+page*144,72,paint);
+        click(30+page*126,72,paint);
         inspect(900,260,paint);
         if(page==0) {
             click(1600,905,paint); // Former footer location is inactive on Speed.
@@ -182,6 +182,45 @@ int main() {
         if(page==2) check(lower_ticks==std::set<std::string>{"-1","0","1","2","3","4","5","6","7","8"});
         if(page==5) check(upper_ticks.size()>=4 && lower_ticks.size()>=4);
     }
+    Diagnostics stats;
+    for(int i=0;i<1200;++i) stats.frame(i*.01,true,i%2);
+    auto peak=stats.peaks[stats.head];
+    stats.frame(16,false,0);
+    check(peak>0 && stats.peaks[stats.head]==peak && stats.hz>=49 && stats.hz<=51);
+    int axis=0;
+    auto diagnostics=[&]{p.paint(&api,nullptr,r,true,true,bound_hotkey,true,{},&stats,axis);};
+    for(int page=0;page<7;++page) {
+        click(30+page*126,132,diagnostics);
+        inspect(900,320,diagnostics);
+        check(labels.contains("F6 DEBUG") && labels.contains("Baku"));
+        if(page<6) {
+            check(labels.contains("T1") && !labels.contains("0 m"));
+            axis=1;inspect(900,320,diagnostics);
+            check(!labels.contains("T1") && labels.contains("0 m"));
+            axis=2;inspect(900,320,diagnostics);
+            check(labels.contains("T1") && labels.contains("0 m"));
+            axis=0;
+        }
+        click(1360,132,diagnostics);
+        inspect(50,270,diagnostics);
+        check(labels.contains("Change driver"));
+        click(800,360,diagnostics);
+    }
+    inspect(900,870,diagnostics);
+    check(labels.contains("Track dominance") && labels.contains("Broadcast  /  24"));
+    click(900,870,diagnostics);inspect(1300,550,diagnostics);
+    check(labels.contains("Pinned   /   Click again to release"));
+    click(740,965,diagnostics);click(740,965,diagnostics);
+    inspect(900,870,diagnostics);
+    check(labels.contains("High resolution  /  96"));
+    for(int mode=0;mode<3;++mode) {
+        click(500,965,diagnostics);inspect(900,870,diagnostics);
+    }
+    for(int frame=0;frame<22;++frame) inspect(900,870,diagnostics);
+    check(labels.contains("Field dominance"));
+    click(30,132,diagnostics);inspect(900,320,diagnostics);
+    check(labels.contains("Speed (km/h)"));
+    inspect(900,260,paint);check(!labels.contains("F6 DEBUG"));
     // Drive the real independent driver selectors, then a same-number lap in
     // another car. Input policy remains the same and missing player-only data is explicit.
     p.close(&ov);
@@ -218,7 +257,7 @@ int main() {
     check(opponent_selected && cross.open());
     click(1360,72,draw_grid);
     input={};input.keys_pressed[27/8]|=1u<<(27%8);draw_grid();check(cross.open());
-    click(30+4*144,72,draw_grid);
+    click(30+4*126,72,draw_grid);
     inspect(900,260,draw_grid);
     check(unavailable_hint && cyan && !amber);
     auto roster=multi_fixture::participants(6,.06f);grid->accept(roster,.06);draw_grid();

@@ -55,3 +55,9 @@ Runtime input/focus and pause-mask discovery follows the pinned SDK's `swofty/ov
 
 
 See [channel offsets](EXTENDED_TELEMETRY.md#verified-format-and-offsets) and the [participant packet](MULTI_DRIVER_REVIEW.md#verified-packet-addition).
+
+### Circuit reference data
+
+The [circuit outlines](https://github.com/bacinger/f1-circuits/tree/fda4a2f74728fa033c81ba8d3b628966a4a095d2) are derived from Tomislav Bacinger’s MIT-licensed GeoJSON. See [the licence](../third_party/circuits/LICENSE.md), also distributed in the addon. Regenerate from that checkout with `python3 scripts/circuits.py /path/to/f1-circuits/circuits`. The script estimates turn locations and start offsets, resamples 192 points per layout and reverses three variants. These positions have not been calibrated against every game layout.
+
+EA F1 25 UDP v3 tables supply track and team IDs. The optional local line uses Motion packet 0 v1 (1,349 bytes, 29-byte header, 60-byte car stride, X/Z at +0/+8) paired to Lap Data by session, player and overall frame.

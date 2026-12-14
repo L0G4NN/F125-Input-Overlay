@@ -1,6 +1,6 @@
 # Test plan
 
-Run `bash scripts/test.sh` for the portable decoder, trace, layout, receive gate, recorder and panel checks. The panel test drives F6, both driver selectors and all six review pages with synthetic input. The [full-field validation guide](MULTI_DRIVER_REVIEW.md#validation) includes the long race replay, mutation test and allocation benchmark. [Development](DEVELOPMENT.md) has the Windows build and package commands.
+Run `bash scripts/test.sh` for the portable decoder, trace, layout, receive gate, recorder and panel checks. The panel test drives F6, both driver selectors and all seven review pages with synthetic input. The [full-field validation guide](MULTI_DRIVER_REVIEW.md#validation) includes the long race replay, mutation test and allocation benchmark. [Development](DEVELOPMENT.md) has the Windows build and package commands.
 
 ## Manual game matrix
 
@@ -49,4 +49,8 @@ Do not release until core tests pass, the pinned native build succeeds, package 
 Record missing matrix coverage as unsupported or untested.
 
 
-Also verify F6 rebinding, late race results, all six pages with a player/AI comparison, and flashback with a held pedal. Use the separate [setup naming matrix](SETUP_NAMING.md#manual-acceptance-matrix) for the reported invisible text.
+Also verify F6 rebinding, late race results, all seven pages with a player/AI comparison, and flashback with a held pedal. Use the separate [setup naming matrix](SETUP_NAMING.md#manual-acceptance-matrix) for the reported invisible text.
+
+### 0.6.0 game checks
+
+Compare a lap against itself and then swap X/Y on different laps. Inspect a corner, a straight, missing timing and a restricted opponent. Verify 24/48/96 views, pinning, all four modes, changing roster and late results. Compare corner positions and direction against on-track landmarks on standard and reverse layouts. Check the recorded line after a full lap. Enable debug and confirm the live HUD has no debug panel, the last on-track history freezes in F6 and the lap picker remains readable at 1080p and 1440p.
