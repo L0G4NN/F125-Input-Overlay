@@ -4,6 +4,10 @@
 
 _No changes yet._
 
+## 0.5.6 — Speed page controls
+
+- Move the lap delta toggle beside the lower graph title on F6 Speed. The button stays in place when switching back to speed difference.
+
 ## 0.5.5 — Lap delta comparison
 
 - Add a toggle on F6 Speed between peak speed difference and cumulative lap delta in seconds. Speed and gear share storage to preserve the existing recorder budget and lap quotas.

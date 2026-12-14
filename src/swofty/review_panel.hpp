@@ -118,15 +118,26 @@ public:
         if(page_==4 && button(930,890,250,wheel_names_[wheel_])) {wheel_=(wheel_+1)%4;}
         int channel0=-1,channel1=-1;
         const bool speed=page_==0, pedals=page_==1;
-        if(speed && button(1560,890,220,timing_?"Show speed diff.":"Show lap delta (s)")) timing_=!timing_;
         const bool separate=split_ && !speed;
         const char* title0="Throttle (%)",*title1="Brake (%)";
-        if(speed) {title0="Speed (km/h)";title1=timing_?"Lap delta (X - Y, s)     Negative = X ahead     Positive = Y ahead":"Speed difference (X - Y, km/h)";}
         if(page_==2) {channel0=0;channel1=1;title0="Speed (km/h)";title1="Gear (-1 reverse, 0 neutral)";}
         if(page_==3) {channel0=2;channel1=3;title0="MGU-K power (kW)";title1="Energy deployed this lap (MJ)";}
         if(page_==4) {channel0=4+wheel_;channel1=8+wheel_;title0="Wheel slip ratio (signed)";title1="Wheel slip angle (raw)";}
         if(page_==5) {channel0=12;channel1=13;title0="Front plank height (raw)";title1="Rear plank height (raw)";}
         const float gx=90,gw=1660,gy=180,gh=speed?360:230,gy2=speed?630:520,lower_h=speed?140:250;
+        rect(20,gy-44,1760,gh+80,Theme::surface);
+        rect(20,gy2-44,1760,lower_h+80,Theme::surface);
+        if(speed) {
+            // Handle the header button before building the plot so the title,
+            // button and data all change on the same frame.
+            constexpr float toggle_x=320, toggle_w=200;
+            const float toggle_y=gy2-39;
+            if(click && inside(toggle_x,toggle_y,toggle_w,32)) timing_=!timing_;
+            button(toggle_x,toggle_y,toggle_w,timing_?"Show speed diff.":"Show lap delta (s)",Theme::x);
+            title0="Speed (km/h)";
+            title1=timing_?"Lap delta (X - Y, s)":"Speed difference (X - Y, km/h)";
+            if(timing_) text(toggle_x+toggle_w+24,gy2-36,"Negative = X ahead     Positive = Y ahead",Theme::muted);
+        }
         const bool over=!modal && (inside(gx,gy,gw,gh) || inside(gx,gy2,gw,lower_h));
         float fraction=std::clamp((mx-gx)/gw,0.f,1.f);
         if(in.wheel && over && r.length()>0) {
@@ -171,7 +182,6 @@ public:
         auto lane_height=[&](unsigned channel){return separate?height(channel)/2-12:height(channel);};
         for(unsigned channel=0;channel<2;++channel) {
             const float top=channel?gy2:gy;
-            rect(20,top-44,1760,height(channel)+80,Theme::surface);
             text(32,top-36,channel?title1:title0);
         }
         for(unsigned s=0;s<(separate?4u:2u);++s) {
