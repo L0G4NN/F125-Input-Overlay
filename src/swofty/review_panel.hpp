@@ -112,7 +112,7 @@ public:
                 char time[40];
                 if(ms) std::snprintf(time,sizeof time,"%c lap time   %u:%02u.%03u",side?'Y':'X',ms/60000,(ms/1000)%60,ms%1000);
                 else std::snprintf(time,sizeof time,"%c lap time   --:--.---",side?'Y':'X');
-                text(x,16,time,colour);
+                text(side && debug_available ? 1214.f : x,16,time,colour);
             }
             rect(x,64,428,40,Theme::border);
             rect(x+1,65,426,38,inside(x,64,428,40)?Theme::hover:Theme::control);
