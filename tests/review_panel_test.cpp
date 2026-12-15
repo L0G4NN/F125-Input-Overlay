@@ -205,6 +205,17 @@ int main() {
     check(peak>0 && stats.peaks[stats.head]==peak && stats.hz>=49 && stats.hz<=51);
     int axis=0;
     auto diagnostics=[&]{p.paint(&api,nullptr,r,true,true,bound_hotkey,true,{},&stats,axis);};
+    click(1550,24,paint);
+    inspect(900,320,paint);
+    check(!labels.contains("Debug ON") && !labels.contains("Debug OFF") && !labels.contains("F6 DEBUG"));
+    inspect(900,320,diagnostics);
+    check(labels.contains("Debug ON") && labels.contains("F6 DEBUG"));
+    click(1550,84,diagnostics);
+    inspect(900,320,diagnostics);
+    check(labels.contains("Debug OFF") && !labels.contains("F6 DEBUG") && focused);
+    click(1550,24,diagnostics);
+    inspect(900,320,diagnostics);
+    check(labels.contains("Debug ON") && labels.contains("F6 DEBUG"));
     for(int page=0;page<7;++page) {
         click(30+page*126,132,diagnostics);
         inspect(900,320,diagnostics);

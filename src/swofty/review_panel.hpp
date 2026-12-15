@@ -23,6 +23,9 @@ public:
                bool safe,bool active_window,int hotkey,bool supported,
                const PerfProbes& perf = {},Diagnostics* debug=nullptr,int axis=0) {
         if(!supported) return; // Never access v3 fields without runtime feature detection.
+        const bool debug_available=debug!=nullptr;
+        if(!debug_available || generation_!=r.generation()) debug_hidden_=false;
+        if(debug_hidden_) debug=nullptr;
         auto ov=api->overlay;
         if(generation_!=r.generation()) { close(ov); map_.clear(); generation_=r.generation(); x_=y_=-1; xd_=yd_=r.player_index(); scroll_=0; view_end_=0; }
         if(!safe || !active_window || !r.available()) { close(ov); return; }
@@ -80,6 +83,10 @@ public:
         const bool popup_was_open=dropdown_>=0;
         const bool pressed=click;
         if(popup_was_open) click=false;
+        // Apply visibility on the next paint so this click uses the current layout.
+        if(debug_available && button(1520,12,138,debug_hidden_?"Debug OFF":"Debug ON",
+                                     debug_hidden_?Theme::border:Theme::x))
+            debug_hidden_=!debug_hidden_;
         if(button(1670,12,110,"Close")) {close(ov);return;}
         const char* pages[]={"Speed","Inputs","Gear","ERS","Wheel slip","Aero height","Dominance"};
         for(int i=0;i<7;++i) {
@@ -105,7 +112,7 @@ public:
                 char time[40];
                 if(ms) std::snprintf(time,sizeof time,"%c lap time   %u:%02u.%03u",side?'Y':'X',ms/60000,(ms/1000)%60,ms%1000);
                 else std::snprintf(time,sizeof time,"%c lap time   --:--.---",side?'Y':'X');
-                text(x,16,time,colour);
+                text(side && debug_available ? 1214.f : x,16,time,colour);
             }
             rect(x,64,428,40,Theme::border);
             rect(x+1,65,426,38,inside(x,64,428,40)?Theme::hover:Theme::control);
@@ -475,6 +482,6 @@ private:
     bool choosing_driver_{},paired_speed_{},timing_{};
     int x_{-1},y_{-1},scroll_{};
     float view_begin_{},view_end_{},drag_x_{},drag_begin_{};
-    bool open_{},dragging_{},split_{};
+    bool debug_hidden_{},open_{},dragging_{},split_{};
 };
 }

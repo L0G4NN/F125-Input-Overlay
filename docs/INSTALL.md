@@ -1,12 +1,12 @@
 # Installation and user guide
 
-F1 25 Input Overlay is an experimental Windows x64 addon for offline single-player F1 25. The current source version is 0.6.1. Actual Swofty import and in-game behaviour remain unverified.
+F1 25 Input Overlay is an experimental Windows x64 addon for offline single-player F1 25. The current source version is 0.6.2. Actual Swofty import and in-game behaviour remain unverified.
 
 ## Download and install
 
 1. Close F1 25.
 2. Use Swofty Launcher 1.3.7 or newer and permit its experimental overlay feature. Lap review additionally requires a Swofty core with overlay input v3.
-3. Check [Releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) for a compiled `.swoftyaddon`. For version 0.6.1, the package name is `F125-Input-Overlay-0.6.1.swoftyaddon`. Use the version supplied with your chosen release. GitHub's **Source code** archives do not contain the compiled addon. If no compiled package is available, see [Development](DEVELOPMENT.md) to build one.
+3. Check [Releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) for a compiled `.swoftyaddon`. For version 0.6.2, the package name is `F125-Input-Overlay-0.6.2.swoftyaddon`. Use the version supplied with your chosen release. GitHub's **Source code** archives do not contain the compiled addon. If no compiled package is available, see [Development](DEVELOPMENT.md) to build one.
 4. Import the `.swoftyaddon` from Swofty's **Addons** page or drag it onto the launcher window. Leave it archived.
 5. Enable **F1 25 Input Overlay** in your offline profile and launch the game through Swofty.
 
@@ -45,7 +45,7 @@ Open **ADDON SETTINGS → F1 25 Input Overlay**. Settings use your Swofty profil
 | Corner | 0 bottom-left, 1 bottom-right, 2 top-left, 3 top-right; default 0. |
 | Horizontal / Vertical position | Move inward from the selected corner: 0% at that edge, 50% centred, 100% at the opposite edge. |
 | Record session laps in memory | On by default. Turning it off preserves completed laps but discards the partial active lap. |
-| Debug enabled | Off by default. Collect callback interval peaks while driving and show the strip in F6 only. |
+| Debug enabled | Off by default. Enables the F6 **Debug ON/OFF** button beside **Close**. The strip starts visible. Hiding it keeps callback interval collection running and lasts until the recorder resets or you restore the strip. |
 | F6 axis | 0 for approximate corners, 1 for distance in metres, 2 for both. |
 | Lap review key | F6–F12; default F6. Saved settings in older profiles may still use F8. Avoid bindings used by the game or other addons. |
 | Hide live HUD in garage and menus | On by default. Turn off temporarily to see HUD status messages when diagnosing telemetry. |
