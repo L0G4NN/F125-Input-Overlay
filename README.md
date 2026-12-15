@@ -2,7 +2,7 @@
 
 Watch your throttle and brake as you drive, then press **F6** in the garage or while paused to compare laps. Choose two laps from one driver or compare your lap with another car in the same session. The addon runs through Swofty Launcher on Windows x64 for offline single-player F1 25.
 
-[Download the 0.6.1 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.6.1/F125-Input-Overlay-0.6.1.swoftyaddon) · [Install and configure](#install-and-start-recording) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
+[Download the 0.6.2 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.6.2/F125-Input-Overlay-0.6.2.swoftyaddon) · [Install and configure](#install-and-start-recording) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
 
 ## F6 lap review
 
@@ -55,7 +55,7 @@ Switch to **Inputs** and zoom in on Turn 14. At **4,695 m**, both laps are off t
 
 ### F6 diagnostics
 
-Turn on **Debug enabled** in the addon settings to see the strip above the Dominance example. It shows recorder memory, session activity, rendering statistics and recent on-track callback intervals. The memory bar measures occupied lap slots against the current circuit’s capacity. Callback intervals can help identify stutters but do not measure GPU frame rate.
+Turn on **Debug enabled** in the addon settings to show the diagnostics strip and the **Debug ON/OFF** button beside **Close**. Click it to hide or restore the strip for the current session. It shows recorder memory, session activity, rendering statistics and recent on-track callback intervals. The memory bar measures occupied lap slots against the current circuit’s capacity. Callback intervals can help identify stutters but do not measure GPU frame rate.
 
 Diagnostics are off by default and appear only in F6. The live pedal HUD stays unchanged. **Enable performance profiling** independently controls timing logs. [How timing, maps and diagnostics work](docs/INSTALL.md#dominance-and-circuit-axes)
 
@@ -101,6 +101,6 @@ Recordings stay in memory for the current session. Exiting the game or resetting
 
 ## Development and validation
 
-F6 plots use up to 352 columns and fall back to 176 for dense comparisons. The 0.6.1 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
+F6 plots use up to 352 columns and fall back to 176 for dense comparisons. The 0.6.2 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
 
 [Build instructions](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Requirements](docs/REQUIREMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Sources and compatibility](docs/SOURCES.md)

@@ -4,6 +4,10 @@
 
 _No changes yet._
 
+## 0.6.2 — F6 debug toggle
+
+- Enable **Debug enabled** in Swofty to show the strip and a button beside **Close**. Toggle the strip without leaving F6. Both controls stay hidden by default.
+
 ## 0.6.1 — F6 comparison and racing-line fixes
 
 - Fix pit-lane filtering and finish-line placement on the recorded racing line. Discard unmatched position data after interruptions.
