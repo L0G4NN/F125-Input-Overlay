@@ -2,7 +2,7 @@
 
 Watch your throttle and brake as you drive, then press **F6** in the garage or while paused to compare laps. Choose two laps from one driver or compare your lap with another car in the same session. The addon runs through Swofty Launcher on Windows x64 for offline single-player F1 25.
 
-[Download the 0.6.2 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.6.2/F125-Input-Overlay-0.6.2.swoftyaddon) · [Install and configure](#install-and-start-recording) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
+[Download the 0.6.3 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.6.3/F125-Input-Overlay-0.6.3.swoftyaddon) · [Install and configure](#install-and-start-recording) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
 
 ## F6 lap review
 
@@ -28,7 +28,7 @@ Choose **24**, **48** or **96** sections. Grey means there is insufficient data 
 | ERS | The lap that deployed more energy, estimated from available ERS samples |
 | Field | The fastest eligible driver in each section. The legend pairs teammates and counts their wins. |
 
-In the unreleased build, **Dominance** uses team colours when comparing drivers. The lower race number gets the darker shade. For example, Leclerc (#16) uses a deeper Ferrari red and Hamilton (#44) a lighter red. Comparing two laps from one driver keeps cyan and amber. Hover over a Field section to highlight its winner in the legend.
+**Dominance** uses team colours when comparing drivers. The lower race number gets the darker shade. For example, Leclerc (#16) uses a deeper Ferrari red and Hamilton (#44) a lighter red. Comparing two laps from one driver keeps cyan and amber. Hover over a Field section to highlight its winner in the legend.
 
 The map uses an approximate circuit outline until a complete local racing line is available. The numbered strip still works without a map. On the six graph pages, **F6 axis** defaults to approximate turn markers for recognised circuits. Choose **1** for metres or **2** for both. Unrecognised layouts use metres.
 
@@ -103,6 +103,6 @@ Recordings stay in memory for the current session. Exiting the game or resetting
 
 ## Development and validation
 
-F6 plots use up to 352 columns and fall back to 176 for dense comparisons. The 0.6.2 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
+F6 plots use up to 352 columns and fall back to 176 for dense comparisons. The 0.6.3 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
 
 [Build instructions](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Requirements](docs/REQUIREMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Sources and compatibility](docs/SOURCES.md)
