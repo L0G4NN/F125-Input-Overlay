@@ -1,14 +1,9 @@
 #pragma once
 #include "review_debug.hpp"
+#include "dominance_colours.hpp"
 #include "core/dominance.hpp"
 
 namespace input_trace::review {
-inline unsigned team_colour(unsigned id,unsigned car) {
-    constexpr unsigned teams[]={0x35e4caff,0xff374aff,0x5489ffff,0x50c6ffff,0x25987eff,
-        0xf58dcfff,0x8999eaff,0xe4e4e4ff,0xff912aff,0x5de044ff};
-    if(id>=185 && id<=194) id-=185;
-    return id<10?teams[id]:teams[car%10];
-}
 // The layout is in logical panel coordinates. Mouse motion, lap changes,
 // resizing and team colours do not change the circuit or its turn positions.
 struct MapGeometry {
@@ -99,8 +94,9 @@ struct MapPanel {
     void clear() {pinned=-1;data.key.reset();geometry.source=nullptr;geometry.lines=0;}
     template<class Button>
     bool paint(ReviewDraw& draw,const MultiRecorder& r,unsigned xd,int x,unsigned yd,int y,
+               const DominanceColours& colours,unsigned x_colour,unsigned y_colour,
                Button button,float mx,float my,bool click,bool modal,Diagnostics* debug) {
-        constexpr unsigned cyan=0x23dceaff,amber=0xffbd59ff,grey=0x818891ff,
+        constexpr unsigned grey=0x818891ff,
             white=0xf2f4f7ff,muted=0xaeb7c2ff,surface=0x20252bff;
         auto text=[&](float a,float b,const char* str,unsigned col=0xf2f4f7ff,int size=18) {
             draw.text(a,b,float(size),col,str);
@@ -123,14 +119,16 @@ struct MapPanel {
         const bool field=mode==Mode::Field;
         const char* help[]={"Shortest elapsed time","Highest average speed","Most energy deployed (estimated)","Best valid timed section per driver"};
         text(48,190,help[unsigned(mode)],muted);
-        if(!field) {text(624,156,"X",cyan,22);text(674,156,"Y",amber,22);}
+        if(!field) {text(624,156,"X",x_colour,22);text(674,156,"Y",y_colour,22);}
+        else text(375,158,"Light and dark shades for teammates",muted,16);
         text(734,158,"Tie",white);text(794,158,"No comparison",grey);
         if(!data.count) {text(64,300,"Waiting for session data.",muted);return rebuilt;}
         auto colour=[&](unsigned i) {
             int w=data.sections[i].winner;
             if(data.pending() || w==-1) return grey;
             if(w==-2) return white;
-            return field?team_colour(r.team(unsigned(w)),unsigned(w)):w?amber:cyan;
+            if(!field) return w?y_colour:x_colour;
+            return colours.driver[w]?colours.driver[w]:fallback_shades.dark;
         };
         auto circuit=r.circuit();
         const bool measured=r.racing_line().ready;
@@ -192,33 +190,48 @@ struct MapPanel {
             auto lx=selected_lap(r.driver(xd),x),ly=selected_lap(r.driver(yd),y);
             if(lx && ly && lx->time_ms && ly->time_ms) {
                 int gap=int(lx->time_ms)-int(ly->time_ms);
-                if(gap) label(1196,205,gap<0?cyan:amber,"%c faster by %.3f s over the lap",gap<0?'X':'Y',std::abs(gap)*.001);
+                if(gap) label(1196,205,gap<0?x_colour:y_colour,"%c faster by %.3f s over the lap",gap<0?'X':'Y',std::abs(gap)*.001);
                 else text(1196,205,"Identical lap times");
             } else text(1196,205,"Select two detailed laps for comparison",muted);
-            label(1196,248,cyan,"X    %u / %u",data.wins[0],n);
-            label(1490,248,amber,"Y    %u / %u",data.wins[1],n);
+            label(1196,248,x_colour,"X    %u / %u",data.wins[0],n);
+            label(1490,248,y_colour,"Y    %u / %u",data.wins[1],n);
             draw.rect(1196,284,550,10,grey);
-            if(data.wins[0]) draw.rect(1196,284,550.f*data.wins[0]/n,10,cyan);
-            if(data.wins[1]) draw.rect(1746-550.f*data.wins[1]/n,284,550.f*data.wins[1]/n,10,amber);
-        } else {
-            text(1196,206,"Team colours   /   All retained valid flying laps",muted);
-            text(1196,247,"At least two timed drivers required per section",muted);
+            if(data.wins[0]) draw.rect(1196,284,550.f*data.wins[0]/n,10,x_colour);
+            if(data.wins[1]) draw.rect(1746-550.f*data.wins[1]/n,284,550.f*data.wins[1]/n,10,y_colour);
         }
-        label(1196,329,muted,"MINI-SECTOR  %02u / %u     %.0f - %.0f m",selected+1,n,from,to);
+        label(1196,field?204:329,muted,"MINI-SECTOR  %02u / %u     %.0f - %.0f m",selected+1,n,from,to);
         if(field) {
-            label(1196,385,white,"%u eligible drivers",q.entries);
             if(q.winner>=0) {
-                label(1196,436,colour(selected),"%.28s   /   Lap %u",r.driver_name(q.winner),q.lap);
-                label(1196,485,white,"Best   %.3f s       Margin   %.3f s",q.best*.001,(q.runner-q.best)*.001);
-                label(1196,536,muted,"Sections won by this driver    %u",data.wins[q.winner]);
-            } else text(1196,434,q.winner==-2?"Joint fastest":"Not enough comparable laps",muted);
+                draw.rect(1196,248,22,22,colour(selected));
+                label(1232,246,white,"%.28s   /   Lap %u",r.driver_name(q.winner),q.lap);
+                label(1196,288,white,"Best   %.3f s       Margin   %.3f s",q.best*.001,(q.runner-q.best)*.001);
+            } else text(1196,246,q.winner==-2?"Joint fastest":"At least two timed drivers required",muted);
+            label(1196,326,muted,"%u eligible drivers",q.entries);
+            draw.rect(1196,370,554,1,0x515a65ff);
+            text(1196,388,"MINI-SECTORS WON",muted,16);
+            unsigned shown=0;
+            for(unsigned i=0;i<colours.count;++i) {
+                unsigned car=colours.order[i];
+                // Keep a team's shades together even if only one driver won.
+                if(!data.wins[car] && !data.wins[colours.mate[car]]) continue;
+                float left=1196+284*(shown%2),top=422+27*(shown/2);
+                if(int(car)==q.winner) draw.rect(left-5,top-2,272,25,0x38414aff);
+                draw.rect(left,top+3,16,16,colours.driver[car]);
+                auto number=r.participant(car).number;
+                if(number && number<100) std::snprintf(buf,sizeof buf,"#%u  %.15s",number,r.driver_name(car));
+                else std::snprintf(buf,sizeof buf,"%.20s",r.driver_name(car));
+                text(left+26,top,buf,data.wins[car]?white:muted,16);
+                label(left+226,top,data.wins[car]?white:muted,"%2u",data.wins[car]);
+                ++shown;
+            }
+            if(!shown) text(1196,422,"No outright winners",muted);
         } else {
             const char* unit=mode==Mode::Time?"s":mode==Mode::Speed?"km/h":"MJ";
             const double unit_size=mode==Mode::Speed?.1:.001;
             double vx=q.x.units(mode,to-from),vy=q.y.units(mode,to-from);
             for(int j=0;j<2;++j) {
                 double v=j?vy:vx;
-                unsigned col=j?amber:cyan;
+                unsigned col=j?y_colour:x_colour;
                 const auto& s=j?q.y:q.x;
                 float yy=381+105*j;
                 if(v>=0) label(1196,yy,col,"%c     %.*f %s",j?'Y':'X',mode==Mode::Speed?1:3,

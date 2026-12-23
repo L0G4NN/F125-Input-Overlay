@@ -12,6 +12,10 @@ struct Participant {
     bool active{},ai{},public_{};
     unsigned driver{},network{},team{},number{};
     char name[33]{};
+    // Cosmetic changes must not invalidate recorded laps or selections.
+    struct RGB {unsigned char r,g,b;};
+    std::array<RGB,4> livery{};
+    unsigned colour_count{};
     bool same_identity(const Participant& p) const {
         return active==p.active && ai==p.ai && driver==p.driver && network==p.network &&
                team==p.team && number==p.number && std::strcmp(name,p.name)==0;
@@ -27,6 +31,9 @@ inline bool decode_participants(std::span<const unsigned char> p,
         if(c[0]>1 || c[39]>1 || c[40]>1 || c[44]>4) return false;
         auto& d=out[i];d.active=true;d.ai=c[0]!=0;d.public_=c[39]!=0;
         d.driver=c[1];d.network=c[2];d.team=c[3];d.number=c[5];
+        d.colour_count=c[44];
+        for(unsigned j=0;j<d.colour_count;++j)
+            d.livery[j]={c[45+3*j],c[46+3*j],c[47+3*j]};
         // Bound untrusted labels and remove controls. The SDK's default font is ASCII.
         unsigned n=0;
         for(;n<32 && c[7+n];++n) d.name[n]=c[7+n]>=32 && c[7+n]<127?char(c[7+n]):'?';
@@ -107,7 +114,7 @@ public:
     bool garage(double now) const {return local().garage(now);}
     bool on_track(double now) const {return local().on_track(now);}
     bool steering(double now,float& value) const {return local().steering(now,value);}
-    unsigned team(unsigned car) const {return roster_[car].active?roster_[car].team:255;}
+    const Participant& participant(unsigned car) const {return roster_[car];}
     const Circuit* circuit() const {return session_?circuit_for(track_,length_):nullptr;}
     const RacingLine& racing_line() const {return line_;}
     std::size_t occupied_bytes() const {

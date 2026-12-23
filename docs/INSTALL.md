@@ -1,12 +1,12 @@
 # Installation and user guide
 
-F1 25 Input Overlay is an experimental Windows x64 addon for offline single-player F1 25. The current source version is 0.6.2. Actual Swofty import and in-game behaviour remain unverified.
+F1 25 Input Overlay is an experimental Windows x64 addon for offline single-player F1 25. The current source version is 0.6.3. Actual Swofty import and in-game behaviour remain unverified.
 
 ## Download and install
 
 1. Close F1 25.
 2. Use Swofty Launcher 1.3.7 or newer and permit its experimental overlay feature. Lap review additionally requires a Swofty core with overlay input v3.
-3. Check [Releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) for a compiled `.swoftyaddon`. For version 0.6.2, the package name is `F125-Input-Overlay-0.6.2.swoftyaddon`. Use the version supplied with your chosen release. GitHub's **Source code** archives do not contain the compiled addon. If no compiled package is available, see [Development](DEVELOPMENT.md) to build one.
+3. Check [Releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) for a compiled `.swoftyaddon`. For version 0.6.3, the package name is `F125-Input-Overlay-0.6.3.swoftyaddon`. Use the version supplied with your chosen release. GitHub's **Source code** archives do not contain the compiled addon. If no compiled package is available, see [Development](DEVELOPMENT.md) to build one.
 4. Import the `.swoftyaddon` from Swofty's **Addons** page or drag it onto the launcher window. Leave it archived.
 5. Enable **F1 25 Input Overlay** in your offline profile and launch the game through Swofty.
 
@@ -124,7 +124,9 @@ Press F6 while paused or in the garage and open **Dominance**. Choose X and Y fr
 | ERS | Greater increase in cumulative deployed energy between the first and last available samples inside the section. This estimates deployment in MJ and does not measure efficiency. Restricted or interrupted data stays blank. |
 | Field | Quickest eligible timed section for each car across its retained laps in this session. Invalid, in/out, timing-only and untimed laps are excluded. A partial lap can contribute a continuous section. At least two cars must qualify. The display checks one car per paint and shows no provisional winners. |
 
-The two-lap modes use cyan for X and amber for Y. Field colours represent teams, with a slot-based fallback for unknown teams. Inspect the driver name and lap to distinguish teammates. Grey means no comparison. White means tied at the displayed precision. Section edges use the nearest available 16 m grid boundaries and the finish uses the recorded lap time. First and last speed peaks represent the first and last 16 m bins, not exact boundary speeds.
+The Dominance map and numbered strip use team colours. The teammate with the lower race number gets the darker shade, with car slot breaking any number tie. Swapping X and Y keeps each driver’s shade. Comparing two laps from one driver keeps cyan and amber. For teams outside the standard F1 palette, the panel uses a shared livery accent when available and gold otherwise.
+
+In Field mode, **Mini-sectors won** lists each winning team’s drivers side by side, including a teammate with zero wins. Hover over a section or pin it to highlight the winner and see the lap and margin. Grey means no comparison. White means tied at the displayed precision. Section edges use the nearest available 16 m grid boundaries and the finish uses the recorded lap time. First and last speed peaks represent the first and last 16 m bins, not exact boundary speeds.
 
 The circuit name and approximate turn markers use the game's track ID and a length check. The embedded outlines are schematic. A complete, plausibly spaced local racing line from the session replaces the outline when available. Exact-frame position sampling skips pit-lane entries. The line can combine samples from several laps. Turn positions remain estimates, particularly for reverse layouts. Zoom in to separate crowded labels. Unsupported layouts still have metre axes and the numbered comparison strip.
 

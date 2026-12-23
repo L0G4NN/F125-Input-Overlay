@@ -2,12 +2,12 @@
 
 Watch your throttle and brake as you drive, then press **F6** in the garage or while paused to compare laps. Choose two laps from one driver or compare your lap with another car in the same session. The addon runs through Swofty Launcher on Windows x64 for offline single-player F1 25.
 
-[Download the 0.6.2 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.6.2/F125-Input-Overlay-0.6.2.swoftyaddon) · [Install and configure](#install-and-start-recording) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
+[Download the 0.6.3 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.6.3/F125-Input-Overlay-0.6.3.swoftyaddon) · [Install and configure](#install-and-start-recording) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
 
 ## F6 lap review
 
 1. Leave **Record session laps in memory** enabled and complete a lap. Pause or return to the garage, keep the game window active and press **F6**.
-2. Open the **X** (cyan) or **Y** (amber) selector. Pick a completed lap from the list on the left, or use **Change driver** to browse another car’s laps.
+2. Open the **X** or **Y** selector. The graph pages use cyan for X and amber for Y. Pick a completed lap from the list on the left, or use **Change driver** to browse another car’s laps.
 3. Hover over a graph to inspect a distance. Scroll to zoom, drag to pan and select **Reset view** to see the full lap. The graph pages share your lap selections and zoom range.
 4. Press **Escape** to dismiss a selector or close review. Resuming on track closes review automatically. Wheels and controllers can still reach the game. Close review before using flashback controls or naming a setup.
 
@@ -26,7 +26,9 @@ Choose **24**, **48** or **96** sections. Grey means there is insufficient data 
 | Time | The lap that took less time through each section |
 | Avg speed | The lap with the higher average speed through each section |
 | ERS | The lap that deployed more energy, estimated from available ERS samples |
-| Field | The team colour of the fastest eligible driver in each section. Inspect the section to identify the driver and lap. |
+| Field | The fastest eligible driver in each section. The legend pairs teammates and counts their wins. |
+
+**Dominance** uses team colours when comparing drivers. The lower race number gets the darker shade. For example, Leclerc (#16) uses a deeper Ferrari red and Hamilton (#44) a lighter red. Comparing two laps from one driver keeps cyan and amber. Hover over a Field section to highlight its winner in the legend.
 
 The map uses an approximate circuit outline until a complete local racing line is available. The numbered strip still works without a map. On the six graph pages, **F6 axis** defaults to approximate turn markers for recognised circuits. Choose **1** for metres or **2** for both. Unrecognised layouts use metres.
 
@@ -101,6 +103,6 @@ Recordings stay in memory for the current session. Exiting the game or resetting
 
 ## Development and validation
 
-F6 plots use up to 352 columns and fall back to 176 for dense comparisons. The 0.6.2 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
+F6 plots use up to 352 columns and fall back to 176 for dense comparisons. The 0.6.3 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
 
 [Build instructions](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Requirements](docs/REQUIREMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Sources and compatibility](docs/SOURCES.md)

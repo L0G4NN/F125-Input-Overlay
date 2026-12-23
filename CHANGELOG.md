@@ -4,6 +4,10 @@
 
 _No changes yet._
 
+## 0.6.3 — Track Dominance team colours
+
+- Use team colours and contrasting teammate shades throughout Track Dominance. Field now pairs teammates in a legend with race numbers, mini-sector wins and a highlight for the inspected winner.
+
 ## 0.6.2 — F6 debug toggle
 
 - Enable **Debug enabled** in Swofty to show the strip and a button beside **Close**. Toggle the strip without leaving F6. Both controls stay hidden by default.

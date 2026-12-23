@@ -43,3 +43,7 @@ Synthetic tests cover 27 layout lookups, local position pairing, mini-sector tim
 ### F6 review audit
 
 Synthetic regressions cover pit status, paired motion across interruptions, the start/finish boundary, counter resets, rounded margins, Field updates during lap finishes and map drawing at all three resolutions across 27 layouts. Two deterministic fuzz runs exercised 300,000 cases each. Dense replays retained 1,540 traces at Spa and 1,716 at Monaco across 22 cars. These checks do not establish in-game performance.
+
+### Dominance colours (0.6.3)
+
+Synthetic tests cover the 2025 and 2024 F1 team IDs, livery updates, teammate shade contrast, swapped selections, ties, pending results and matching map, strip and legend colours at 24, 48 and 96 sections. The decoder still accepts only UDP format 2025. Colour and legibility checks in the game remain outstanding.
