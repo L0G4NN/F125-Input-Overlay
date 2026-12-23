@@ -7,7 +7,7 @@ Watch your throttle and brake as you drive, then press **F6** in the garage or w
 ## F6 lap review
 
 1. Leave **Record session laps in memory** enabled and complete a lap. Pause or return to the garage, keep the game window active and press **F6**.
-2. Open the **X** (cyan) or **Y** (amber) selector. Pick a completed lap from the list on the left, or use **Change driver** to browse another car’s laps.
+2. Open the **X** or **Y** selector. The graph pages use cyan for X and amber for Y. Pick a completed lap from the list on the left, or use **Change driver** to browse another car’s laps.
 3. Hover over a graph to inspect a distance. Scroll to zoom, drag to pan and select **Reset view** to see the full lap. The graph pages share your lap selections and zoom range.
 4. Press **Escape** to dismiss a selector or close review. Resuming on track closes review automatically. Wheels and controllers can still reach the game. Close review before using flashback controls or naming a setup.
 
@@ -26,7 +26,9 @@ Choose **24**, **48** or **96** sections. Grey means there is insufficient data 
 | Time | The lap that took less time through each section |
 | Avg speed | The lap with the higher average speed through each section |
 | ERS | The lap that deployed more energy, estimated from available ERS samples |
-| Field | The team colour of the fastest eligible driver in each section. Inspect the section to identify the driver and lap. |
+| Field | The fastest eligible driver in each section. The legend pairs teammates and counts their wins. |
+
+In the unreleased build, **Dominance** uses team colours when comparing drivers. The lower race number gets the darker shade. For example, Leclerc (#16) uses a deeper Ferrari red and Hamilton (#44) a lighter red. Comparing two laps from one driver keeps cyan and amber. Hover over a Field section to highlight its winner in the legend.
 
 The map uses an approximate circuit outline until a complete local racing line is available. The numbered strip still works without a map. On the six graph pages, **F6 axis** defaults to approximate turn markers for recognised circuits. Choose **1** for metres or **2** for both. Unrecognised layouts use metres.
 

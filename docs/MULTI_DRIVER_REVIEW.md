@@ -4,7 +4,7 @@ F6 supports independent X/Y driver and lap selections. In-game validation remain
 
 ## User controls
 
-Open the X (cyan) or Y (amber) selector to browse that side’s completed laps. Use **Change driver** to choose another participant, then select a lap from their list. The two selectors work independently. A selector shows up to twelve entries. Scroll or use **Previous** and **Next** for a longer list. Escape or a click outside dismisses the selector.
+Open the X or Y selector to browse that side’s completed laps. Use **Change driver** to choose another participant, then select a lap from their list. The two selectors work independently. A selector shows up to twelve entries. Scroll or use **Previous** and **Next** for a longer list. Escape or a click outside dismisses the selector.
 
 Supported combinations:
 
@@ -46,7 +46,7 @@ A validated rewind in any recorded car invalidates future history across the fie
 
 ## Verified packet addition
 
-[EA F1 25 UDP v3 specification](https://forums.ea.com/t5/s/tghpe58374/attachments/tghpe58374/f1-games-game-info-hub-en/61/4/Data%20Output%20from%20F1%2025%20v3.pdf), Participants packet 4, version 1, **1,284 bytes**: active count at packet +29, entries from +30 with 57-byte stride. Within each entry: AI +0, driver ID +1, network ID +2, team +3, race number +5, name[32] +7, telemetry visibility +39, online-name visibility +40, livery-colour count +44. All offsets use byte reads; no unaligned structure casts. Existing Session, Lap, Telemetry, Status, Motion Ex and Final Classification decoders retain their pinned sizes/version checks and now accept a separately validated target car index.
+[EA F1 25 UDP v3 specification](https://forums.ea.com/t5/s/tghpe58374/attachments/tghpe58374/f1-games-game-info-hub-en/61/4/Data%20Output%20from%20F1%2025%20v3.pdf), Participants packet 4, version 1, **1,284 bytes**: active count at packet +29, entries from +30 with 57-byte stride. Within each entry: AI +0, driver ID +1, network ID +2, team +3, race number +5, name[32] +7, telemetry visibility +39, online-name visibility +40, livery-colour count +44 and up to four RGB triplets starting at +45. Livery updates affect only the Dominance palette and leave lap history intact. All offsets use byte reads; no unaligned structure casts. Existing Session, Lap, Telemetry, Status, Motion Ex and Final Classification decoders retain their pinned sizes/version checks and now accept a separately validated target car index.
 
 ## Validation
 

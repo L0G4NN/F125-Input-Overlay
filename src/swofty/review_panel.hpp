@@ -96,13 +96,20 @@ public:
             }
             if(page_==i) rect(tx,97,121,3,Theme::foreground);
         }
+        std::optional<DominanceColours> colours;
+        if(page_==6) colours.emplace(r);
+        unsigned accents[]={Theme::x,Theme::y};
+        if(colours && xd_!=yd_ && colours->driver[xd_] && colours->driver[yd_] &&
+           colours->driver[xd_]!=colours->driver[yd_]) {
+            accents[0]=colours->driver[xd_];accents[1]=colours->driver[yd_];
+        }
         const auto& rx=r.driver(xd_);const auto& ry=r.driver(yd_);
         for(int side=0;side<2;++side) {
             const auto& driver=side?ry:rx;
             const int selected=side?y_:x_;
             const auto car=side?yd_:xd_;
             const float x=side?1348:908;
-            const auto colour=side?Theme::y:Theme::x;
+            const auto colour=accents[side];
             char label[96];
             if(selected>=0 && std::size_t(selected)<driver.size())
                 std::snprintf(label,sizeof label,"%c: %.20s / lap %u",side?'Y':'X',r.driver_name(car),driver.lap(selected).number);
@@ -127,7 +134,7 @@ public:
         if(modal) {click=false;in.wheel=0;dragging_=false;}
         if(button(1190,890,180,"Clear comparison")) {y_=-1;}
         if(page_==6) {
-            rebuilt=map_.paint(draw,r,xd_,x_,yd_,y_,button,mx,my,click,modal,debug);
+            rebuilt=map_.paint(draw,r,xd_,x_,yd_,y_,*colours,accents[0],accents[1],button,mx,my,click,modal,debug);
         } else {
             if(button(1390,890,150,"Reset view")) {view_begin_=0;view_end_=r.length();}
             if(page_!=0 && button(1560,890,220,split_?"View: separate":"View: overlay")) split_=!split_;
@@ -433,7 +440,7 @@ public:
                     std::snprintf(label,sizeof label,"Lap %u   %s   %s%s%s",lap.number,time,
                         lap.invalid?"Invalid ":"",lap.partial?"Partial ":"",lap.limited?"No trace":lap.out?"Out lap":lap.in?"In lap":"");
                 }
-                if(button(20,yy,535,label,selected?(side?Theme::y:Theme::x):Theme::border)) {
+                if(button(20,yy,535,label,selected?accents[side]:Theme::border)) {
                     if(choosing_driver_) {
                         if(side) {if(yd_!=option) y_=-1;yd_=option;}
                         else {if(xd_!=option) x_=-1;xd_=option;}
