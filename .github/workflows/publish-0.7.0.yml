@@ -1,0 +1,72 @@
+name: Publish and verify Input Overlay 0.7.0
+on:
+  push:
+    branches: [publish/input-overlay-0.7.0]
+permissions:
+  contents: read
+env:
+  SOURCE: 5b41a1615b9a54ede9dce74b2ee4f25ae5dcab3d
+  TAG: Release-0.7.0
+  GH_REPO: L0G4NN/F125-Input-Overlay
+jobs:
+  publish:
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Retrieve validated main build for the exact merge commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in {1..60}; do
+            id=$(gh run list --workflow build-release.yml --branch main --commit "$SOURCE" --event push --json databaseId --jq '.[0].databaseId // empty')
+            if [ -n "$id" ]; then
+              result=$(gh run view "$id" --json conclusion --jq '.conclusion')
+              if [ "$result" = success ]; then
+                gh run download "$id" --name "F125-Input-Overlay-$SOURCE" --dir dist
+                exit 0
+              fi
+              if [ -n "$result" ] && [ "$result" != null ]; then echo "$result"; exit 1; fi
+            fi
+            sleep 10
+          done
+          exit 1
+      - name: Publish versioned packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/commits/$SOURCE" --jq .commit.tree.sha)" = "b2b5ff58c82f3cbf8543366c333e03bac9af26e0"
+          test "$(unzip -p dist/F125-Input-Overlay-0.7.0.swoftyaddon swofty.json | jq -r .version)" = "0.7.0"
+          unzip -p dist/F125-Input-Overlay-0.7.0.zip THIRD_PARTY_LICENSES/Circuits-MIT.txt | grep -q 'Bacinger'
+          unzip -p dist/F125-Input-Overlay-0.7.0.zip swofty.json | jq -e '(.options | any(.id=="debug" and .default==false)) and (.options | any(.id=="graph_axis")) and (.experimental_features == ["overlay","telemetry"])'
+          cmp dist/F125-Input-Overlay-0.7.0.{zip,swoftyaddon}
+          cat > notes.md <<'NOTES'
+          **F6 now reads UDP 2025 and 2026.** Compare up to 24 cars in the 2026 format or 22 in 2025. Both formats keep 78 detailed laps per driver through 8,192 m, within the 192 MiB recorder budget. Longer layouts may retain fewer detailed laps.
+
+          - **Session recovery** keeps the pedal HUD and recorder on the same session. If port 20777 is busy, the addon retries automatically after 1, 2, 4 and then 8 seconds.
+          - **Custom tracks** can record even when the game reports an unknown circuit ID. F6 shows the Swofty track key when available. The Dominance map appears when the recorded racing line is complete.
+          - **F6 → ERS** adds stored energy in MJ and local player charge in percent. Charge uses Swofty Live when the game reports both energy and capacity. Opponent energy requires public telemetry.
+          - **F6 Debug** shows UDP status, session changes, packet rejections and the average absolute difference between nearby native and UDP battery readings.
+
+          **Install** by importing the `.swoftyaddon` into Swofty. The ZIP is the same package. Allow **overlay** and **telemetry**. Use 127.0.0.1 on port 20777 with UDP output enabled. Swofty 1.13.54 or later is recommended.
+
+          Windows x64, offline single-player. Automated tests, replay checks and cross-build passed. Launcher import and real-game behaviour remain unverified. Recordings still clear at session reset.
+          NOTES
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$SOURCE"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "Release-0.6.3"
+          gh release create "$TAG" dist/F125-Input-Overlay-0.7.0.{swoftyaddon,zip} --target "$SOURCE" --title 'F1 25 Input Overlay 0.7.0 — 2026 telemetry, custom tracks and ERS charge' --notes-file notes.md --latest
+      - name: Verify published downloads against the validated build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json url,isDraft,assets
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$TAG"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$SOURCE"
+          gh release download "$TAG" --dir downloaded
+          for f in dist/*; do cmp "$f" "downloaded/${f##*/}"; done
+          sha256sum downloaded/*
