@@ -146,7 +146,10 @@ struct MapPanel {
             if(!modal && mx>=30 && mx<=1130 && my>=220 && my<=720)
                 hover=geometry.hit(mx,my);
             text(623,190,measured?"Recorded racing line":"Approximate circuit outline",muted,16);
-        } else text(64,332,"Map unavailable. Use the mini-sector strip below.",muted);
+        } else {
+            label(64,332,muted,"Recording racing line   %u / 192 points",r.racing_line().count);
+            text(64,368,"Use the mini-sector strip until the map is complete.",muted);
+        }
         if(click && hover>=0) pinned=pinned==hover?-1:hover;
         if(pinned>=int(n)) pinned=-1;
         unsigned selected=unsigned(pinned>=0?pinned:hover>=0?hover:0);
@@ -214,7 +217,7 @@ struct MapPanel {
                 unsigned car=colours.order[i];
                 // Keep a team's shades together even if only one driver won.
                 if(!data.wins[car] && !data.wins[colours.mate[car]]) continue;
-                float left=1196+284*(shown%2),top=422+27*(shown/2);
+                float left=1196+284*(shown%2),top=422+26*(shown/2);
                 if(int(car)==q.winner) draw.rect(left-5,top-2,272,25,0x38414aff);
                 draw.rect(left,top+3,16,16,colours.driver[car]);
                 auto number=r.participant(car).number;

@@ -80,6 +80,11 @@ public:
         draw.text(96,6,30,Theme::foreground,"Lap review");
         const auto* circuit=r.circuit();
         if(circuit) text(320,16,circuit->name,Theme::muted);
+        else if(r.track_key().id) {
+            char track[52];
+            std::snprintf(track,sizeof track,"%.43s",r.track_key().key);
+            text(320,16,track,Theme::muted);
+        }
         const bool popup_was_open=dropdown_>=0;
         const bool pressed=click;
         if(popup_was_open) click=false;
@@ -162,6 +167,15 @@ public:
                 title1=timing_?"Lap delta (X - Y, s)":"Speed difference (X - Y, km/h)";
                 if(timing_) text(toggle_x+toggle_w+24,gy2-36,"Negative = X ahead     Positive = Y ahead",Theme::muted);
             }
+            if(page_==3) {
+                constexpr const char* labels[]={"Deployed","Stored MJ","Charge %"};
+                constexpr int channels[]={3,int(store_mj),int(native_soc)};
+                constexpr const char* titles[]={"Energy deployed this lap (MJ)","Battery energy (MJ)","Battery charge (%)"};
+                for(int i=0;i<3;++i)
+                    if(button(368+136*i,gy2-39,128,labels[i],ers_view_==i?Theme::x:Theme::border)) ers_view_=i;
+                channel1=channels[ers_view_];title1=titles[ers_view_];
+                if(ers_view_==2) text(807,gy2-36,"Local player only   /   Requires Swofty Live ERS",Theme::muted);
+            }
             const bool over=!modal && (inside(gx,gy,gw,gh) || inside(gx,gy2,gw,lower_h));
             float fraction=std::clamp((mx-gx)/gw,0.f,1.f);
             if(in.wheel && over && r.length()>0) {
@@ -241,6 +255,7 @@ public:
                     draw.line(gx,y,gx+gw,y,1,colour);
                     char label[24];
                     if(pedals) std::snprintf(label,sizeof label,"%.0f%%",value*100);
+                    else if(channel && channel1==int(native_soc)) std::snprintf(label,sizeof label,"%.0f%%",value);
                     else if(speed && timing_ && channel)
                         std::snprintf(label,sizeof label,value>0?"+%.3g":"%.3g",tick==2?0.f:value);
                     else if(speed) std::snprintf(label,sizeof label,channel && value>0?"+%.0f":"%.0f",value);
@@ -380,7 +395,8 @@ public:
                             char av[48]="--",bv[48]="--";
                             if(a && page_==2) std::snprintf(av,sizeof av,"%.0f km/h",a->hi);
                             else if(a) std::snprintf(av,sizeof av,"%.4f to %.4f",a->lo,a->hi);
-                            if(b) std::snprintf(bv,sizeof bv,"%.4f to %.4f",b->lo,b->hi);
+                            if(b && channel1==int(native_soc)) std::snprintf(bv,sizeof bv,"%.1f to %.1f%%",b->lo,b->hi);
+                            else if(b) std::snprintf(bv,sizeof bv,"%.4f to %.4f",b->lo,b->hi);
                             std::snprintf(info,sizeof info,"%c @ %.0f m: upper %s | lower %s",which?'Y':'X',d,av,bv);
                         }
                         text(gx,810+which*26.f,info,which?Theme::y:Theme::x);
@@ -474,7 +490,7 @@ private:
     }
     static bool key(const SwoftyInput& i,int vk) { return vk>0 && vk<256 && (i.keys_pressed[vk/8]&(1u<<(vk%8))); }
     static constexpr const char* wheel_names_[4]={"Wheel: rear left","Wheel: rear right","Wheel: front left","Wheel: front right"};
-    int page_{},wheel_{},dropdown_{-1};
+    int page_{},ers_view_{},wheel_{},dropdown_{-1};
     struct PlotView {
         unsigned generation,driver_x,driver_y;
         int lap_x,lap_y,page,channel0,channel1;

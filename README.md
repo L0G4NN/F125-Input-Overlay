@@ -2,7 +2,7 @@
 
 Watch your throttle and brake as you drive, then press **F6** in the garage or while paused to compare laps. Choose two laps from one driver or compare your lap with another car in the same session. The addon runs through Swofty Launcher on Windows x64 for offline single-player F1 25.
 
-[Download the 0.6.3 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.6.3/F125-Input-Overlay-0.6.3.swoftyaddon) · [Install and configure](#install-and-start-recording) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
+[Download the 0.7.0 launcher addon](https://github.com/L0G4NN/F125-Input-Overlay/releases/download/Release-0.7.0/F125-Input-Overlay-0.7.0.swoftyaddon) · [Install and configure](#install-and-start-recording) · [All releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) · [Changelog](CHANGELOG.md)
 
 ## F6 lap review
 
@@ -30,7 +30,7 @@ Choose **24**, **48** or **96** sections. Grey means there is insufficient data 
 
 **Dominance** uses team colours when comparing drivers. The lower race number gets the darker shade. For example, Leclerc (#16) uses a deeper Ferrari red and Hamilton (#44) a lighter red. Comparing two laps from one driver keeps cyan and amber. Hover over a Field section to highlight its winner in the legend.
 
-The map uses an approximate circuit outline until a complete local racing line is available. The numbered strip still works without a map. On the six graph pages, **F6 axis** defaults to approximate turn markers for recognised circuits. Choose **1** for metres or **2** for both. Unrecognised layouts use metres.
+A complete recorded racing line replaces the approximate circuit outline. On a custom track, the map shows recording progress until all 192 points pass the continuity checks. Swofty track keys appear when supplied with UDP 2025. The numbered strip still works without a map. On the six graph pages, **F6 axis** defaults to approximate turn markers for recognised circuits. Choose **1** for metres or **2** for both. Unrecognised layouts use metres.
 
 ### How much faster was X approaching Turn 14?
 
@@ -53,11 +53,11 @@ Switch to **Inputs** and zoom in on Turn 14. At **4,695 m**, both laps are off t
 
 ![Zoomed throttle and brake traces for Turns 13 to 15 with the cursor at 4,695 m.](docs/images/F6-inputs-overlay.png)
 
-**Gear** pairs speed with gear selection. **ERS** shows instantaneous MGU-K power and cumulative energy deployed during the lap. Opponent ERS requires public telemetry. **Wheel slip** and **Aero height** use player-only data. [Channel definitions and units](docs/EXTENDED_TELEMETRY.md)
+**Gear** pairs speed with gear selection. **ERS** plots MGU-K power above a choice of energy deployed this lap, stored energy in MJ or local battery charge in percent. Charge uses Swofty Live when the game reports capacity and remaining energy. A gap means the value was unavailable. Opponent ERS requires public telemetry. **Wheel slip** and **Aero height** use player-only data. [Channel definitions and units](docs/EXTENDED_TELEMETRY.md)
 
 ### F6 diagnostics
 
-Turn on **Debug enabled** in the addon settings to show the diagnostics strip and the **Debug ON/OFF** button beside **Close**. Click it to hide or restore the strip for the current session. It shows recorder memory, session activity, rendering statistics and recent on-track callback intervals. The memory bar measures occupied lap slots against the current circuit’s capacity. Callback intervals can help identify stutters but do not measure GPU frame rate.
+Turn on **Debug enabled** in the addon settings to show the diagnostics strip and the **Debug ON/OFF** button beside **Close**. Click it to hide or restore the strip for the current session. It shows recorder memory, connection status, UDP format, previous session exit reason, rejected packets, rendering statistics and recent on-track callback intervals. When native and UDP ERS samples overlap, it also shows their mean absolute difference in kJ. The memory bar measures occupied lap slots against the current circuit’s capacity. Callback intervals can help identify stutters but do not measure GPU frame rate.
 
 Diagnostics are off by default and appear only in F6. The live pedal HUD stays unchanged. **Enable performance profiling** independently controls timing logs. [How timing, maps and diagnostics work](docs/INSTALL.md#dominance-and-circuit-axes)
 
@@ -71,7 +71,7 @@ In **Addon Settings → F1 25 Input Overlay**, adjust history from 2–15 second
 
 ## Install and start recording
 
-1. Close F1 25. Import the compiled `.swoftyaddon` from Swofty Launcher’s **Addons** page or drag the downloaded addon onto the launcher. Use launcher **1.3.7 or newer**, permit the experimental overlay feature and enable **F1 25 Input Overlay** in your offline profile. F6 review requires a Swofty core with overlay input v3.
+1. Close F1 25. Import the compiled `.swoftyaddon` from Swofty Launcher’s **Addons** page or drag the downloaded addon onto the launcher. Use **Swofty 1.13.54 or newer** for the latest telemetry fix, permit the experimental overlay and telemetry features and enable **F1 25 Input Overlay** in your offline profile. F6 review requires a Swofty core with overlay input v3.
 2. Launch the game through Swofty and set the following under **Telemetry Settings**.
 
    | Setting | Value |
@@ -80,14 +80,14 @@ In **Addon Settings → F1 25 Input Overlay**, adjust history from 2–15 second
    | UDP Broadcast Mode | Off |
    | UDP IP Address | `127.0.0.1` |
    | UDP Port | `20777` |
-   | UDP Format | `2025` |
+   | UDP Format | `2025` (22 slots) or `2026` (24 slots) |
    | UDP Send Rate | 60 Hz recommended, 30 Hz also accepted |
 
 3. Start an offline practice session and leave the garage to see the live inputs. Complete a lap before opening F6 to review it.
 
 ## How much gets recorded?
 
-Up to **22 drivers** can each retain **78 detailed completed laps plus their active lap**. Longer tracks can lower the per-driver limit to fit the 192 MiB recorder budget. Open a lap selector to see the quota for your session. Later laps keep their timing and appear as **No trace**.
+Up to **24 drivers** in format 2026 or **22 drivers** in format 2025 can each retain **78 detailed completed laps plus their active lap**. Above 8,192 m, longer tracks can lower the per-driver limit to fit the 192 MiB recorder budget. Open a lap selector to see the quota for your session. Later laps keep their timing and appear as **No trace**.
 
 Recordings stay in memory for the current session. Exiting the game or resetting the session clears them. A flashback keeps the earlier laps and the retained portion of the current lap. [Recording limits and rewind behaviour](docs/INSTALL.md#recording-limits-and-data)
 
@@ -95,7 +95,7 @@ Recordings stay in memory for the current session. Exiting the game or resetting
 
 | Symptom | What to check |
 | --- | --- |
-| Waiting for UDP or no HUD on track | Check the profile, overlay permission and UDP settings above. Close any other listener on port 20777 and restart the game. |
+| Waiting for UDP or no HUD on track | Check the profile, overlay permission and UDP settings above. Close any other listener on port 20777. The addon retries automatically within eight seconds. |
 | F6 does nothing | Pause from an active session or return to the garage with fresh telemetry. Check the configured review key. Older profiles may still use F8. |
 | Stutter late in a race | Turn on **Enable performance profiling** in the addon settings to capture CPU timings in `swofty/perf.log`. Profiling is off by default. [Capture instructions](docs/TEST_PLAN.md#late-race-stutter-capture) |
 
@@ -103,6 +103,6 @@ Recordings stay in memory for the current session. Exiting the game or resetting
 
 ## Development and validation
 
-F6 plots use up to 352 columns and fall back to 176 for dense comparisons. The 0.6.3 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
+F6 plots use up to 352 columns and fall back to 176 for dense comparisons. The 0.7.0 graphs, lap delta and Dominance tab passed synthetic recorder and panel tests. Launcher import, wheel behaviour and in-game frame times still need verification. [Runtime validation notes](docs/CONFORMANCE.md) · [Test plan](docs/TEST_PLAN.md)
 
 [Build instructions](docs/DEVELOPMENT.md) · [Contributing](CONTRIBUTING.md) · [Requirements](docs/REQUIREMENTS.md) · [Architecture](docs/ARCHITECTURE.md) · [Sources and compatibility](docs/SOURCES.md)

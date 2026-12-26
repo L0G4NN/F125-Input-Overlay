@@ -13,7 +13,7 @@ if not __debug__:
 root = Path(__file__).resolve().parent.parent
 manifest = json.loads((root / 'addon/swofty.json').read_text())
 assert manifest['schema_version'] == 1
-assert manifest['experimental_features'] == ['overlay']
+assert manifest['experimental_features'] == ['overlay', 'telemetry']
 assert manifest['operations']['native'] == [{'dll': 'native/input_overlay.dll'}]
 assert len({o['id'] for o in manifest['options']}) == len(manifest['options'])
 for option in manifest['options']:

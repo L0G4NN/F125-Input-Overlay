@@ -3,7 +3,8 @@
 #include "bin_block.hpp"
 #include <algorithm>
 namespace input_trace::review {
-constexpr unsigned extra_channels=14, extra_bins=1024;
+constexpr unsigned store_mj=14, native_soc=15, extra_channels=16, extra_bins=1024;
+constexpr unsigned opponent_channels=5; // speed/gear, power, deployed, stored, timing
 struct ExtraExtrema {
     float lo,hi;
     void include(ExtraExtrema sample) {
@@ -13,18 +14,19 @@ struct ExtraExtrema {
 using ExtraBlock = BinBlock<ExtraExtrema>;
 static_assert(sizeof(ExtraBlock)==328 && 2*extra_bins<=UINT16_MAX);
 struct ExtraPacket { double time{}; float values[extra_channels]{}; unsigned group{}; float steering{}; bool steering_valid{}; };
-// EA 2025 v3 packed offsets. No casts to potentially unaligned structures.
+// Both formats use packed little-endian fields. Read each value without unaligned casts.
 inline bool decode_extra_values(std::span<const unsigned char> p,unsigned car,ExtraPacket& out) {
     if(p[6]==6) {
-        auto c=p.data()+29+60*car;
+        auto c=p.data()+29+layout_of(p).telemetry*car;
         out.values[0]=float(unsigned(c[0])|unsigned(c[1])<<8);
         out.values[1]=float(std::bit_cast<std::int8_t>(c[15]));
         if(out.values[0]>600 || out.values[1]<-1 || out.values[1]>8) return false;
         out.group=0;
     } else if(p[6]==7) {
-        auto c=p.data()+29+55*car;
+        auto c=p.data()+29+layout_of(p).status*car;
         out.values[2]=f32(c+33)/1000.f; // MGU-K power W -> kW
-        out.values[3]=f32(c+50)/1000000.f; // cumulative deployed energy J -> MJ
+        out.values[store_mj]=f32(c+37)/1000000.f;
+        out.values[3]=f32(c+layout_of(p).status-5)/1000000.f; // cumulative deployed energy J -> MJ
         if(!std::isfinite(out.values[2]) || std::abs(out.values[2])>1000 ||
            !std::isfinite(out.values[3]) || out.values[3]<0 || out.values[3]>100) return false;
         out.group=1;
@@ -65,7 +67,7 @@ public:
         bins_=bins;slots_=slots;channels_=channels-1;distance_bins_=distance_bins;blocks_per_channel_=block_count(distance_bins);
     }
     bool has_samples(unsigned stamp) const { return last_sample_stamp_==stamp && visible_samples_>0; }
-    void gap() { for(auto& q:pending_) q.used=false; previous_={}; steering_valid_=false; }
+    void gap() { for(auto& q:pending_) q.used=false; previous_={}; steering_valid_=false; store_valid_=false; }
     void truncate(unsigned slot,unsigned stamp,float distance) {
         if(!bins_ || slot>=slots_) return;
         last_sample_stamp_=stamp;
@@ -100,8 +102,11 @@ public:
         degrees=steering_;return true;
     }
     std::optional<ExtraBlock::Sample> bin(unsigned slot,unsigned stamp,unsigned channel,unsigned index) const {
-        if(!bins_ || slot>=slots_ || channel>channels_ || index>=distance_bins_) return std::nullopt;
-        const unsigned stored=channel?channel-1:0;
+        if(!bins_ || slot>=slots_ || index>=distance_bins_ || channel>=extra_channels) return std::nullopt;
+        // Keep the same first four lanes on every car. Slip, height and
+        // native battery percentage are player-only.
+        const unsigned stored=lane(channel);
+        if(stored>=channels_) return std::nullopt;
         auto sample=channel_blocks(slot,stored)[index/block_width].read(stamp,index);
         if(sample && !stored) {
             const auto unpack=channel?SpeedGear::gear:SpeedGear::speed;
@@ -110,7 +115,29 @@ public:
         }
         return sample;
     }
+    float recent_store(unsigned stamp,double now,float distance) const {
+        return store_valid_ && stamp==previous_[1].stamp && now>=store_wall_ && now-store_wall_<=.05 &&
+               std::abs(distance-previous_[1].distance)<=8?store_kj_:-1;
+    }
+    void native(unsigned slot,unsigned stamp,float distance,float percent,double wall) {
+        if(!bins_ || slot>=slots_ || lane(native_soc)>=channels_ || !std::isfinite(distance) ||
+           distance<0 || distance>=distance_bins_*16.f) return;
+        auto& prev=previous_[3];
+        const unsigned index=unsigned(distance/16);
+        const bool joined=prev.valid && prev.stamp==stamp && wall>=prev.time && wall-prev.time<=.1 &&
+                          distance>=prev.distance && distance-prev.distance<=100;
+        const unsigned link=joined && prev.bin<index?(prev.bin+1)<<1:0;
+        if(last_sample_stamp_!=stamp) {last_sample_stamp_=stamp;visible_samples_=0;}
+        auto& block=channel_blocks(slot,lane(native_soc))[index/block_width];
+        visible_samples_+=block.record(stamp,index,{percent,percent},link,!joined);
+        prev={stamp,index,wall,distance,true,0};
+    }
 private:
+    static unsigned lane(unsigned c) {
+        if(c==store_mj) return 3;
+        if(c==native_soc) return 14;
+        return c>=4?c:c?c-1:0;
+    }
     ExtraBlock* channel_blocks(unsigned slot,unsigned channel) const {
         return bins_+(std::size_t(slot)*channels_+channel)*blocks_per_channel_;
     }
@@ -132,18 +159,26 @@ private:
                           m.distance>=prev.distance && m.distance-prev.distance<=100;
         const unsigned link=linked && prev.bin<index?(prev.bin+1)<<1:0;
         if(last_sample_stamp_!=m.stamp) { last_sample_stamp_=m.stamp; visible_samples_=0; }
-        constexpr unsigned first_channel[]{0,2,4,extra_channels};
+        constexpr unsigned first_channel[]{0,2,4,14};
         if(p.group==0) {
             const float code=SpeedGear::pack(p.values[0],p.values[1]);
             auto& block=channel_blocks(m.slot,0)[index/block_width];
             visible_samples_+=block.record(m.stamp,index,{code,code},link,!linked,SpeedGear{});
         } else for(unsigned c=first_channel[p.group];c<first_channel[p.group+1];++c) {
-            auto& block=channel_blocks(m.slot,c-1)[index/block_width];
+            auto& block=channel_blocks(m.slot,lane(c))[index/block_width];
             // Extrema lose sample order within a bin. Mark counter rollback
             // before merging or it would look like positive deployment.
             const bool rollback=c==3 && linked && p.values[c]<prev.deployed;
             visible_samples_+=block.record(m.stamp,index,{p.values[c],p.values[c]},
                                            rollback?0:link,!linked || rollback);
+        }
+        if(p.group==1) {
+            const float mj=p.values[store_mj];
+            if(std::isfinite(mj) && mj>=0 && mj<=100) {
+                auto& block=channel_blocks(m.slot,lane(store_mj))[index/block_width];
+                visible_samples_+=block.record(m.stamp,index,{mj,mj},link,!linked || !store_valid_);
+                store_wall_=wall;store_kj_=mj*1000;store_valid_=true;
+            } else store_valid_=false;
         }
         prev={m.stamp,index,m.time,m.distance,true,p.values[3]};
     }
@@ -153,7 +188,10 @@ private:
     std::size_t blocks_per_channel_{};
     unsigned slots_{},channels_{},distance_bins_{};
     std::array<Pending,8> pending_{};
-    std::array<Previous,3> previous_{};
+    std::array<Previous,4> previous_{};
+    bool store_valid_{};
+    float store_kj_{};
+    double store_wall_{};
     double steering_wall_{};float steering_{};bool steering_valid_{};
 };
 }

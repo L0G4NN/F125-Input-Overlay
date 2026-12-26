@@ -21,10 +21,11 @@ A lap number belongs to its driver. Partial, invalid, in/out and timing-only lap
 | Throttle/brake | Telemetry packet 6 | That car's packet 6 entry |
 | Speed/gear | Telemetry packet 6 | That car's packet 6 entry |
 | MGU-K power / lap energy | Status packet 7 | Only when participant telemetry is public; otherwise unavailable |
+| Stored energy / charge | Status packet 7 in MJ and native Live charge in percent | Public Status packets in MJ only |
 | Slip ratio/angle, aero heights | Motion Ex packet 13 | Unavailable: packet 13 is player-only |
 | Live steering HUD | Local player's Motion Ex | Never switched by X/Y selection |
 
-The header's local-player index remains distinct from the selected car-array index. The live pedal HUD, steering readout, garage visibility and pause/focus safety all follow the local player, even when an AI car is in its garage or selected for review. Multiplayer, split-screen, spectator mode and UDP format 2026 remain outside the supported scope.
+The header's local-player index remains distinct from the selected car-array index. The live pedal HUD, steering readout, garage visibility and pause/focus safety all follow the local player, even when an AI car is in its garage or selected for review. Multiplayer, split-screen, and spectator mode remain outside the supported scope.
 
 Opponent recording starts only after a validated Participants packet establishes active slots. Participant packets older than ten seconds suspend opponent ingestion until refreshed; a gap is inserted. Existing completed traces remain readable, including after a driver disappears from the roster. Ordinary unchanged participant refreshes do not close F6 or reset selections. Identity changes and changes to an opponent’s telemetry permissions clear that car’s history, release its slots and invalidate selections. Packets preceding that identity change cannot populate the replacement occupant's history.
 
@@ -32,9 +33,16 @@ Names are copied from the bounded 32-byte field, terminated locally, stripped of
 
 ## Memory and race length
 
-Each of the 22 driver slots can retain up to **78 completed detailed laps plus one active lap**. The validated Session packet supplies the track length. Each lap reserves one pedal bin per 2 m and one extended-channel bin per 16 m, rounding up to cover the finish. The local player reserves all 14 extended channels, and each opponent reserves four (speed, gear and two ERS channels). The float extrema and their gap links retain their existing precision.
+Each of the 22 (2025) or 24 (2026) driver slots can retain up to **78 completed detailed laps plus one active lap**. The validated Session packet supplies the track length. Each lap reserves one pedal bin per 2 m and one extended-channel bin per 16 m, rounding up to cover the finish. The local player reserves 16 extended channels, and each opponent reserves five (speed, gear, power, deployed energy and stored energy). The float extrema and their gap links retain their existing precision.
 
-The total recorder budget is **192 MiB**. On the 0.5.0 Linux x64 validation build, backing and recorder state total **200,160,168 bytes (190.89 MiB)**. Each block of 32 bins shares a lap stamp and a validity mask. A 16-bit link per bin holds the previous connected index and the discontinuity flag. Pedal and extended blocks occupy 584 and 328 bytes respectively. This preserves the original float extrema and gap semantics. The full 78-lap quota applies through 9,408 m, at least 70 laps fit through 10,496 m, and the maximum accepted 16,384 m layout retains 44 completed laps plus one active lap per driver. F6 displays the calculated quota. Laps with timing but no recorded samples release their trace slot. After a driver fills their quota, new active laps still have a trace slot. At completion those laps retain timing and quality metadata and appear as **No trace**. Each driver can retain 1,024 timing entries.
+The total recorder budget is **192 MiB**. The 0.7.0 Linux x64 test measured 200,856,784 bytes (191.55 MiB) for the backing arrays and recorder. This excludes the rest of the addon, allocator overhead and the game's memory. Each group of 32 bins shares a lap stamp and a validity mask. Each driver can retain 1,024 timing entries.
+
+| Format | Drivers | 78 detailed laps through | At least 70 through | Laps at 16,384 m |
+| --- | ---: | ---: | ---: | ---: |
+| 2025 | 22 | 8,896 m | 9,920 m | 42 |
+| 2026 | 24 | 8,192 m | 9,152 m | 38 |
+
+The extra battery data reduces the detailed quota on some very long layouts. The active lap keeps a separate slot. F6 shows later completed laps with timing only as **No trace**.
 
 Windows reserves and commits zero-backed virtual pages at addon load. The addon touches each backing page once at load so that recording new laps does not have to populate those pages for the first time on the render thread. This moves work and roughly 190 MiB of initial working set to startup. Windows may still trim pages under memory pressure. A track change repartitions the existing backing using track-sized regions, and session-wide stamps hide data from old regions without clearing the backing. Session reset, interrupted laps, participant changes and rewind return owned slots to their driver. Lap transitions use a fixed per-driver free-slot stack. There is no full-lap copy, bulk initialization or memory allocation in the paint callback. The 128-datagram receive budget remains in place, and F6 builds plots only for the selected laps and page.
 
@@ -47,6 +55,8 @@ A validated rewind in any recorded car invalidates future history across the fie
 ## Verified packet addition
 
 [EA F1 25 UDP v3 specification](https://forums.ea.com/t5/s/tghpe58374/attachments/tghpe58374/f1-games-game-info-hub-en/61/4/Data%20Output%20from%20F1%2025%20v3.pdf), Participants packet 4, version 1, **1,284 bytes**: active count at packet +29, entries from +30 with 57-byte stride. Within each entry: AI +0, driver ID +1, network ID +2, team +3, race number +5, name[32] +7, telemetry visibility +39, online-name visibility +40, livery-colour count +44 and up to four RGB triplets starting at +45. Livery updates affect only the Dominance palette and leave lap history intact. All offsets use byte reads; no unaligned structure casts. Existing Session, Lap, Telemetry, Status, Motion Ex and Final Classification decoders retain their pinned sizes/version checks and now accept a separately validated target car index.
+
+The 2026 Participants packet uses 24 entries of 60 bytes starting at byte 30. Driver, network and team IDs are 16-bit fields at +1, +3 and +5. Race number, name, telemetry visibility and livery count are at +8, +10, +42 and +47. See [formats](EXTENDED_TELEMETRY.md#verified-format-and-offsets).
 
 ## Validation
 

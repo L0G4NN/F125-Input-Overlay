@@ -1,12 +1,12 @@
 # Installation and user guide
 
-F1 25 Input Overlay is an experimental Windows x64 addon for offline single-player F1 25. The current source version is 0.6.3. Actual Swofty import and in-game behaviour remain unverified.
+F1 25 Input Overlay is an experimental Windows x64 addon for offline single-player F1 25. The current source version is 0.7.0. Actual Swofty import and in-game behaviour remain unverified.
 
 ## Download and install
 
 1. Close F1 25.
-2. Use Swofty Launcher 1.3.7 or newer and permit its experimental overlay feature. Lap review additionally requires a Swofty core with overlay input v3.
-3. Check [Releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) for a compiled `.swoftyaddon`. For version 0.6.3, the package name is `F125-Input-Overlay-0.6.3.swoftyaddon`. Use the version supplied with your chosen release. GitHub's **Source code** archives do not contain the compiled addon. If no compiled package is available, see [Development](DEVELOPMENT.md) to build one.
+2. We recommend Swofty Launcher 1.13.54 or newer for its session telemetry fix. Permit both experimental features, **overlay** and **telemetry**. Lap review additionally requires a Swofty core with overlay input v3.
+3. Check [Releases](https://github.com/L0G4NN/F125-Input-Overlay/releases) for a compiled `.swoftyaddon`. For version 0.7.0, the package name is `F125-Input-Overlay-0.7.0.swoftyaddon`. Use the version supplied with your chosen release. GitHub's **Source code** archives do not contain the compiled addon. If no compiled package is available, see [Development](DEVELOPMENT.md) to build one.
 4. Import the `.swoftyaddon` from Swofty's **Addons** page or drag it onto the launcher window. Leave it archived.
 5. Enable **F1 25 Input Overlay** in your offline profile and launch the game through Swofty.
 
@@ -22,14 +22,14 @@ In F1 25's Telemetry Settings, set:
 | UDP Broadcast Mode | Off |
 | UDP IP Address | `127.0.0.1` |
 | UDP Port | `20777` |
-| UDP Format | `2025` |
+| UDP Format | `2025` (22 slots) or `2026` (24 slots) |
 | UDP Send Rate | 60 Hz (30 Hz is also accepted) |
 
 Start an offline practice session and leave the garage. Green is throttle; red is brake. Both share a 0–100% graph, with new samples entering at the right. Values are game-reported inputs, not pedal force or raw hardware readings.
 
 The live HUD is hidden in garage, paused and stale/unknown telemetry contexts by default to keep menus and setup naming visible. Recording continues under its own settings while the HUD is hidden.
 
-Port 20777 is fixed. Close other telemetry listeners using it before starting the game. The addon does not forward packets. Format 2026 and split-screen packets are rejected.
+Port 20777 is fixed. Close other telemetry listeners using it before starting the game. The addon does not forward packets. The addon detects 2025 or 2026 from the Session packet. Split-screen, network sessions and spectating are excluded. After a bind or socket failure it retries after 1, 2, 4 and then 8 seconds until it recovers.
 
 ## Settings
 
@@ -65,6 +65,7 @@ The full live panel stays inside the screen. Mouse dragging to reposition it is 
 | --- | --- |
 | Mouse wheel over graphs | Zoom |
 | Drag on graphs | Pan |
+| ERS lower graph | Choose **Deployed** for lap energy, **Stored MJ** for battery energy or **Charge %** for native player battery state. Opponent energy requires public telemetry. |
 | Reset view | Fit the full lap |
 | Clear comparison | Remove Y |
 | View (Inputs, Gear, ERS, Wheel slip, Aero height) | Switch between overlaid traces and separate X/Y lanes |
@@ -83,7 +84,7 @@ Review focus does not block controllers or wheels, and DirectInput wheels may no
 
 - Laps stay in memory only. There is no disk telemetry recording, export or upload.
 - Exiting the game or a session reset clears recordings. Rewinds clear X/Y selections, retain earlier laps and the affected lap prefix, and delete the abandoned suffix and later laps. The boundary bin is discarded; rewritten laps are marked partial.
-- Each of up to 22 drivers retains up to 78 detailed completed laps plus an active lap. The track length determines the space per trace and can reduce the quota equally for all drivers. F6 shows the session quota. Later laps retain timing and show **No trace**, up to 1,024 metadata entries per driver.
+- Each driver (up to 22 in format 2025 or 24 in 2026) retains up to 78 detailed completed laps plus an active lap. The track length determines the space per trace and can reduce the quota equally for all drivers. F6 shows the session quota. Later laps retain timing and show **No trace**, up to 1,024 metadata entries per driver.
 - The recorder reserves startup backing within a 192 MiB budget. The validated track length determines the storage used by each driver. See [multi-driver review](MULTI_DRIVER_REVIEW.md#memory-and-race-length) for examples.
 - Recording requires a track ID from 0 to 127 and a lap length of 100–16,384 m. Layouts without a matching outline still support distance-based review.
 
@@ -93,8 +94,8 @@ Review focus does not block controllers or wheels, and DirectInput wheels may no
 | --- | --- |
 | No panel while driving | Check the addon is enabled in the profile used to launch the game, the master toggle is on and the experimental overlay feature is permitted. Check all UDP settings above. Restart after changing enabled addons. |
 | No panel in garage/menus | Expected with **Hide live HUD in garage and menus** on. Leave the garage for the live graph; use F6 for garage review. |
-| Waiting for UDP 2025 | Check address, port, format and UDP Telemetry above. There is no native-input fallback. The waiting label is hidden while paused or in a known garage. |
-| UDP port 20777 unavailable | Close other apps listening on that port and restart F1 25. The port cannot be changed in this version. |
+| Waiting for UDP session or pedals | Check address, port, format and UDP Telemetry above. There is no native-input fallback. The waiting label is hidden while paused or in a known garage. |
+| UDP port 20777 unavailable | Close other apps listening on that port. Automatic retries continue while enabled. The port cannot be changed in this version. |
 | F6 does nothing | Pause the game or return to the garage with fresh UDP lap data. Keep the game window active. Check the master toggle and configured key. Recording can be off when browsing retained laps. Older cores without overlay input v3 cannot open review. |
 | No completed laps | Enable recording and UDP before driving, then complete a lap. Session resets clear recordings; rewinds remove only the superseded section. |
 | Frozen trace or gaps | Pause events freeze the trace. Missing data is unavailable, not zero. Queued packets are discarded after interruptions, which can briefly show waiting. |
@@ -111,7 +112,7 @@ Exit F1 25, then disable the addon in your Swofty profile. Use launcher's addon 
 
 Windows AMD64 compilation, addon exports, system DLL imports, package structure and synthetic packet/trace checks are documented. These checks do not establish successful installation or in-game compatibility.
 
-Actual import/load, keyboard/mouse/controller/wheel behaviour, pause/flashback handling, setup naming, race finalization, settings persistence, coexistence and performance still need game testing. Linux/Proton, VR, HDR/frame generation, multiplayer, split-screen and the 2026 format/Season Pack are untested or outside the initial target. See [conformance](CONFORMANCE.md) and the [test plan](TEST_PLAN.md) for details.
+Actual import/load, keyboard/mouse/controller/wheel behaviour, pause/flashback handling, setup naming, race finalization, settings persistence, coexistence and performance still need game testing. Linux/Proton, VR, HDR/frame generation, multiplayer and split-screen are outside the supported scope. Both UDP formats have synthetic coverage only. See [conformance](CONFORMANCE.md) and the [test plan](TEST_PLAN.md) for details.
 
 ## Dominance and circuit axes
 
@@ -128,8 +129,8 @@ The Dominance map and numbered strip use team colours. The teammate with the low
 
 In Field mode, **Mini-sectors won** lists each winning team’s drivers side by side, including a teammate with zero wins. Hover over a section or pin it to highlight the winner and see the lap and margin. Grey means no comparison. White means tied at the displayed precision. Section edges use the nearest available 16 m grid boundaries and the finish uses the recorded lap time. First and last speed peaks represent the first and last 16 m bins, not exact boundary speeds.
 
-The circuit name and approximate turn markers use the game's track ID and a length check. The embedded outlines are schematic. A complete, plausibly spaced local racing line from the session replaces the outline when available. Exact-frame position sampling skips pit-lane entries. The line can combine samples from several laps. Turn positions remain estimates, particularly for reverse layouts. Zoom in to separate crowded labels. Unsupported layouts still have metre axes and the numbered comparison strip.
+The circuit name and approximate turn markers use the game's track ID and a length check. The embedded outlines are schematic. A complete, plausibly spaced local racing line from the session replaces the outline when available. Exact-frame position sampling skips pit-lane entries. The line can combine samples from several laps. Turn positions remain estimates, particularly for reverse layouts. Zoom in to separate crowded labels. Custom layouts keep metre axes and the numbered strip while recording 192 position samples. With UDP 2025, Swofty can also send the addon/track key in packet 200. The recording works without this optional packet.
 
 ### Diagnostics
 
-The recorder panel reports allocated backing and recorder state, current track capacity and occupied lap slots in MiB. These are not the game's working set. Last telemetry measures accepted local pedal samples per second. The graph freezes the last ten seconds of on-track overlay callback intervals in 100 ms peak buckets when you pause or enter the garage. The last paint and rebuild values are CPU timings. Vertex usage is an estimate based on six vertices per line, rectangle or ASCII glyph. A compact summary appears when drawing space is limited. GPU work, displayed FPS and frame generation are outside these measurements. Log profiling remains a separate setting.
+The strip reports connection status, format, current session number, last session exit reason when available, rejected packets, track capacity and occupied lap slots. Rejections count invalid Session or Telemetry headers, session mismatches and discarded pedal packets since addon load. The memory line switches to the ERS comparison when both sources are available. The displayed mean absolute difference uses nearby samples from the same lap within 50 ms and 8 m. This is a timing-sensitive diagnostic. Memory figures cover the recorder only. The Hz value measures accepted local pedal samples per second. The graph freezes the last ten seconds of on-track overlay callback intervals in 100 ms peak buckets when you pause or enter the garage. The last paint and rebuild values are CPU timings. Vertex usage is an estimate based on six vertices per line, rectangle or ASCII glyph. A compact summary appears when drawing space is limited. GPU work, displayed FPS and frame generation are outside these measurements. Log profiling remains a separate setting.
