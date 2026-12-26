@@ -6,7 +6,7 @@ This is a source and package contract review, not certification of game compatib
 
 | Area | Project decision and evidence | Status |
 | --- | --- | --- |
-| [Manifest](https://f1.swofty.net/reference/addons/manifest.html) | Schema 1, lowercase dotted ID, semver, author L0G4NN, repository URL, native DLL operation, core dependency, overlay experimental feature. No unrelated registry/game content. | Checked against documented fields; actual launcher validation pending |
+| [Manifest](https://f1.swofty.net/reference/addons/manifest.html) | Schema 1, lowercase dotted ID, semver, author L0G4NN, repository URL, native DLL operation, core dependency, overlay and telemetry experimental features. No unrelated registry/game content. | Checked against documented fields; actual launcher validation pending |
 | [Settings](https://f1.swofty.net/reference/addons/settings.html) | All options use native bindings; slider ranges have integral steps, at most 100, and defaults on the grid. Reads and watches use documented C ABI types; finite values clamped. | Source/package checks pass; live changes/persistence pending |
 | [Overlay](https://f1.swofty.net/reference/std/overlay.html) | API v5 with runtime-gated v3 overlay input; framebuffer size queried per paint, top-left coordinates, RRGGBBAA, scale min(width/1920,height/1080). Registration retries through on_frame. Paint/Feed/socket have one render owner. | Source checked; actual painting pending |
 | Overlay cost | Bounded 8,192 samples and 128 receives per paint. At 60 Hz, 5/15 seconds produce about 600/1,800 trace lines; pinned renderer batches compatible geometry. No logging per normal frame. | Bounded work verified; game CPU/GPU frame-time budget unmeasured |
@@ -17,10 +17,10 @@ This is a source and package contract review, not certification of game compatib
 
 ## Deliberate limits
 
-- Uses custom EA UDP 2025 decoding because the pinned native telemetry fields do not establish per-packet freshness. This is an adapter choice, not a Swofty-provided receiver. Nonblocking loopback receives remain on render; first socket setup can have one-off cost.
+- Uses custom EA UDP 2025 and 2026 decoding because the pinned native telemetry fields do not establish per-packet freshness. This is an adapter choice, not a Swofty-provided receiver. Nonblocking loopback receives remain on render; first socket setup can have one-off cost.
 - Empty-queue recovery rejects local receive backlog after interruptions. UDP cannot prove end-to-end packet age or authenticate senders. Recently retired session IDs are bounded to 64 entries.
 - Socket/callback lifetime is the game process. Restart after changing enabled addons; the native Show overlay toggle releases the socket. Hot DLL unload is not claimed.
-- Minimum launcher range describes required interface availability, not tested game support. No tested platform/game-build claims are added without evidence. Linux/Proton, VR, multiplayer, split-screen, 2026-format input, HDR/frame generation remain unsupported or untested.
+- Minimum launcher range describes required interface availability, not tested game support. No tested platform/game-build claims are added without evidence. Linux/Proton, VR, multiplayer, split-screen, HDR/frame generation remain unsupported or untested.
 - No registry content, game modifications, launcher plugin, custom UI scenes, saves or publishing integration are part of this addon; those reference sections do not apply.
 
 ## Manual completion
@@ -47,3 +47,10 @@ Synthetic regressions cover pit status, paired motion across interruptions, the 
 ### Dominance colours (0.6.3)
 
 Synthetic tests cover the 2025 and 2024 F1 team IDs, livery updates, teammate shade contrast, swapped selections, ties, pending results and matching map, strip and legend colours at 24, 48 and 96 sections. The decoder still accepts only UDP format 2025. Colour and legibility checks in the game remain outstanding.
+
+### 0.7.0 validation
+
+- Checked the vendored Swofty Live v1 prefix against 1.13.54. The session and car structures are 440 and 208 bytes in both headers. The player, ERS capacity, lap distance and sequence callback offsets match.
+- The 22-car, 7,004 m replay retained 1,716 detailed laps. The 24-car, 8,192 m replay retained 1,872. The 16,384 m layout retained 912 detailed laps and timing for later laps across 24 cars.
+- Synthetic checks cover session rollover, delayed packets, custom track keys, recorded maps, invalid native charge, mismatched snapshots and retry timing. Both 300,000-case mutation tests passed.
+- Real-game session changes, socket recovery on Windows, custom circuit alignment, native charge availability and timing still require testing.

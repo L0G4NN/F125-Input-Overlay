@@ -196,6 +196,14 @@ int main() {
             inspect(900,260,paint);
         }
         if(page==2) check(lower_ticks==std::set<std::string>{"-1","0","1","2","3","4","5","6","7","8"});
+        if(page==3) {
+            click(520,492,paint);inspect(900,660,paint);
+            check(labels.contains("Battery energy (MJ)") && labels.contains("Charge %"));
+            click(660,492,paint);inspect(900,660,paint);
+            check(labels.contains("Battery charge (%)") && labels.contains("Local player only   /   Requires Swofty Live ERS"));
+            click(390,492,paint);inspect(900,660,paint);
+            check(labels.contains("Energy deployed this lap (MJ)"));
+        }
         if(page==5) check(upper_ticks.size()>=4 && lower_ticks.size()>=4);
     }
     Diagnostics stats;

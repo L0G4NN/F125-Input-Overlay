@@ -33,11 +33,11 @@ struct RacingLine {
     unsigned count{};
     void gap() {for(auto& a:pairs) a={};}
     void accept(std::span<const unsigned char> p,const Pedals& h,unsigned length) {
-        if(ready || length<1000) return;
+        if(ready || length<100) return;
         auto& a=pairs[h.frame%8];
         if(a.frame!=h.frame) {a={};a.frame=h.frame;}
         if(p[6]==0) {
-            auto b=p.data()+29+60*h.player;
+            auto b=p.data()+29+layout_of(p).motion*h.player;
             a.pos={f32(b),f32(b+8)};
             a.motion=std::abs(a.pos.x)<100000 && std::abs(a.pos.y)<100000;
             a.mt=float(h.time);

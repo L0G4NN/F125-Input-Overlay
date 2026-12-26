@@ -44,6 +44,18 @@ public:
         extras_.gap(); pairs_={}; seen_={}; broken_=true; have_sample_=false; ++generation_; // pool stamps are never reused
     }
     void transport_gap() { lap_seen_=false; gap(); }
+    // Native lap numbers start at zero. Match the player by session, lap
+    // and position, never by assuming a vehicle ID is a UDP car index.
+    bool receive_charge(unsigned lap,float distance,float percent,double now,float& udp_kj) {
+        if(!recording_ || !bins_ || !active_ || current_.limited || finished_ || rewind_pending_ ||
+           !on_track(now) || now-lap_wall_>.1 || current_.number!=lap ||
+           !std::isfinite(distance) || distance<0 || distance>=length_ ||
+           std::abs(distance-lap_distance_)>16 || !std::isfinite(percent) || percent<0 || percent>100)
+            return false;
+        extras_.native(current_.slot,current_.stamp,distance,percent,now);
+        udp_kj=extras_.recent_store(current_.stamp,now,distance);
+        return true;
+    }
     void gap() { clock_={}; extras_.gap(); broken_=true; if(active_) current_.partial=true; pairs_={}; }
     void set_recording(bool on) { if(recording_!=on) { recording_=on; release_current(); active_=false; pairs_={}; extras_.gap(); } }
     std::size_t size() const { return rewind_pending_?0:count_; }
@@ -92,7 +104,7 @@ private:
         unsigned stream=0;
         if(p[6]==8) {
             if(rewind_pending_) return;
-            if(p[29]>22 || h.player>=p[29] || !newer(3,h.frame)) return;
+            if(p[29]>layout_of(p).cars || h.player>=p[29] || !newer(3,h.frame)) return;
             const auto* c=p.data()+30+46*h.player;
             if(c[5]<3 || c[5]>7) return;
             if(rewound_ && h.frame!=rewind_frame_ && std::uint32_t(h.frame-rewind_frame_)>=0x80000000u) return;
@@ -151,7 +163,7 @@ private:
             truncate(m); rewind_pending_=false;
         }
         if(stream==1) {
-            garage_=m.driver==0; lap_seen_=true; lap_wall_=wall;
+            garage_=m.driver==0; lap_seen_=true; lap_wall_=wall; lap_distance_=m.distance;
             if(finished_) { backfill_lap_time(m); return; }
             if(!recording_ || !bins_) return;
             if(active_ && m.lap!=current_.number) {
@@ -327,7 +339,7 @@ private:
     unsigned generation_{};
     std::uint32_t rewind_frame_{}, classification_frame_{};
     bool rewound_{}, finished_{}, rewind_pending_{};
-    float length_{};
+    float length_{},lap_distance_{};
     double last_time_{}, lap_wall_{};
     int pedal_samples_{};
     bool active_{}, garage_{}, lap_seen_{}, recording_{true}, broken_{true}, have_sample_{};

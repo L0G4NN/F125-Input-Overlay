@@ -83,7 +83,7 @@ struct Dominance {
         int x,y;
         Mode mode;
         unsigned count;
-        std::array<unsigned,22> sizes{},revisions{};
+        std::array<unsigned,field_size> sizes{},revisions{};
         bool operator==(const Key&) const = default;
     };
     std::optional<Key> key;
@@ -92,7 +92,7 @@ struct Dominance {
     Best fastest[field_size][96]{};
     std::uint32_t dirty{};
     unsigned bounds[97]{},count{},field_car{};
-    unsigned wins[22]{};
+    unsigned wins[field_size]{};
     float length{};
     float distance(unsigned i) const {return std::min(length,16.f*bounds[i]);}
     bool pending() const {return dirty!=0;}

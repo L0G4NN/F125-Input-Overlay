@@ -7,7 +7,7 @@ Open F6 while paused or in a fresh local garage. The panel opens on Speed the fi
 | Inputs | Throttle (%) | Brake (%) |
 | Speed | Peak speed for each lap (km/h) | Peak speed difference (km/h) or lap delta (s), X minus Y |
 | Gear | Peak speed (km/h) | Gear (−1 reverse, 0 neutral, 1–8 forward) |
-| ERS | Instantaneous MGU-K power (kW) | Cumulative energy deployed in this lap (MJ) |
+| ERS | Instantaneous MGU-K power (kW) | Choose lap deployment (MJ), stored battery energy (MJ) or player charge (%) |
 | Wheel slip | Signed slip ratio | Slip angle, raw reported value |
 | Aero height | Front plank-edge height, raw reported value | Rear plank-edge height, raw reported value |
 
@@ -25,7 +25,7 @@ Dashed vertical lines show the starts of S2 and S3 from the Session packet's dis
 
 ## Recording and bounds
 
-The original pedal pool remains 2 m min/max bins. Fourteen added channels use 16 m min/max bins: speed, gear, MGU-K power, deployed energy, four wheel slip ratios, four wheel slip angles and two plank heights. This retains short extrema within each bin, but cannot retain their exact order/location within 16 m. Zoom cannot recover that discarded resolution. Gear connections are stepped; other connections follow the upper envelopes, without smoothing.
+The original pedal pool remains 2 m min/max bins. Sixteen channels use 16 m min/max bins for speed, gear, MGU-K power, deployed energy, stored energy, native player charge, four wheel slip ratios, four wheel slip angles and two plank heights. This retains short extrema within each bin, but cannot retain their exact order/location within 16 m. Zoom cannot recover that discarded resolution. Gear connections are stepped; other connections follow the upper envelopes, without smoothing.
 
 See [recorder capacity](MULTI_DRIVER_REVIEW.md#memory-and-race-length) for the current per-driver quota and memory budget.
 
@@ -42,7 +42,11 @@ EA F1 25 UDP specification v3, format 2025, packet version 1, 29-byte header:
 - Status 7, 1239 bytes: 55-byte stride; MGU-K power at car +33 (W), deployed energy at +50 (J).
 - Motion Ex 13, 273 bytes, player only: four slip ratios at packet +93, four slip angles at +109, front wheels angle at +197 (rad), front/rear plank height at +217/+221. Wheel arrays use RL/RR/FL/FR order.
 
-Exact lengths, format/version/player/splitscreen, finite values, defensive magnitude limits and per-stream order are checked before indexing/storing. Defensive bounds are malformed-input limits, not claimed physical ranges. Unsupported packets are ignored. This implementation does not add 2026 UDP format support.
+Exact lengths, format/version/player/splitscreen, finite values, defensive magnitude limits and per-stream order are checked before indexing/storing. Defensive bounds are malformed-input limits, not claimed physical ranges. Unsupported packets are ignored. The 2026 decoder shares the 29-byte header. Session has 926 bytes, Lap Data 1,399, Motion 1,325 (54 per car), Participants 1,470 (60 per car), Car Telemetry 1,448 (59 per car), Car Status 1,445 (59 per car), Final Classification 1,134 and Session History 1,460. Motion Ex retains its 273-byte layout. Car Status supplies stored joules at +37 in both formats and deployed joules at +50 in 2025 or +54 in 2026.
+
+## Battery charge
+
+The optional native lower graph uses 100 × stored joules / capacity from the same Swofty Live player snapshot. The session and car reads must share one new sequence number. Native lap 0 matches UDP lap 1. The UDP lap sample must be on track, at most 100 ms old and within 16 m. Missing fields, an invalid capacity, a different lap or a stale snapshot produce no new percentage. The addon never assumes a fixed battery capacity. The separate Stored MJ graph uses UDP and respects each driver's telemetry permissions.
 
 ## Validation
 

@@ -149,7 +149,7 @@ struct Plot {
                     previous_bin[channel]=int(i);previous_col[channel]=int(col);
                     if(ext) {
                         if(!have[channel]) {
-                            bool height=(channel?channel1:channel0)>=12;
+                            bool height=(channel?channel1:channel0)>=12 && (channel?channel1:channel0)<14;
                             low[channel]=height?lo:std::min(0.f,lo);high[channel]=height?hi:std::max(0.f,hi);have[channel]=true;
                         }
                         else {low[channel]=std::min(low[channel],lo);high[channel]=std::max(high[channel],hi);}
@@ -159,7 +159,8 @@ struct Plot {
         }
         for(unsigned c=0;c<2;++c) {
             if(ext && (c?channel1:channel0)==1) {low[c]=-1;high[c]=8;}
-            if(ext && (c?channel1:channel0)>=12 && have[c]) {
+            if(ext && (c?channel1:channel0)==int(native_soc)) {low[c]=0;high[c]=100;}
+            else if(ext && (c?channel1:channel0)>=12 && (c?channel1:channel0)<14 && have[c]) {
                 float magnitude=std::max(std::abs(low[c]),std::abs(high[c]));
                 float margin=std::max({.0001f,magnitude*.00001f,(high[c]-low[c])*.1f});
                 low[c]-=margin;high[c]+=margin;

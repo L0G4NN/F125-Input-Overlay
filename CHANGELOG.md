@@ -4,6 +4,16 @@
 
 _No changes yet._
 
+## 0.7.0 — 2026 telemetry, custom circuits and ERS charge
+
+- Record 22 cars in UDP 2025 or 24 cars in UDP 2026. F6 uses 2026 team IDs and includes Audi and Cadillac colours.
+- Record laps on unlisted circuits, display Swofty track keys when available and build the Dominance map from the player's racing line.
+- Keep the pedal HUD and recorder on the same validated session. Retry port 20777 after a bind or receive failure.
+- Choose deployed energy, stored energy or native player charge in F6 → ERS. Allow the experimental telemetry and overlay features in Swofty.
+- F6 Debug shows connection state, packet format, session transitions, rejections and the mean absolute gap between paired ERS readings.
+- Keep the 192 MiB recorder budget. Both formats hold 78 completed laps per driver through 8,192 m. Longer layouts may retain fewer detailed laps.
+- Windows x64, offline single-player. Synthetic tests and cross-build only. In-game verification remains open.
+
 ## 0.6.3 — Track Dominance team colours
 
 - Use team colours and contrasting teammate shades throughout Track Dominance. Field now pairs teammates in a legend with race numbers, mini-sector wins and a highlight for the inspected winner.

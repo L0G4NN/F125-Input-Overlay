@@ -7,7 +7,8 @@ struct TeamShades {unsigned dark,light;};
 
 // EA UDP 2025 team IDs, including the 2024 variants. Keep the darker
 // swatches legible as small text and reserve white and grey for map states.
-inline unsigned team_id(unsigned id) {return id>=185 && id<=194?id-185:id;}
+inline unsigned team_id(unsigned id) {if(id>=476 && id<=484) return id-476;
+    return id>=185 && id<=194?id-185:id;}
 inline constexpr TeamShades team_shades[]={
     {0x00b1a9ff,0x68fff4ff}, // Mercedes
     {0xff4351ff,0xffa2a8ff}, // Ferrari
@@ -64,6 +65,8 @@ struct DominanceColours {
                 ++end;
             }
             auto pair=id<std::size(team_shades)?team_shades[id]:livery_shades(r.participant(source));
+            if(id==485) pair={0xe4432bff,0xff9386ff}; // Audi
+            if(id==486) pair={0x98a2b3ff,0xe1ecffff}; // Cadillac
             for(unsigned i=first;i<end;++i) driver[order[i]]=(i-first)%2?pair.light:pair.dark;
             if(end-first==2) {
                 mate[order[first]]=order[first+1];

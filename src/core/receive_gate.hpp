@@ -18,4 +18,15 @@ private:
     double last_{};
     bool seen_{}, paused_{}, dropping_{true};
 };
+
+// A busy UDP port can become free while the game is still running.
+struct Retry {
+    double next{};
+    unsigned seconds{1};
+    bool due(double now) const {return now>=next;}
+    void fail(double now) {
+        next=now+seconds;
+        if(seconds<8) seconds*=2;
+    }
+};
 }

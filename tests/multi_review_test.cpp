@@ -8,12 +8,13 @@ using namespace fixture;
 using namespace input_trace::review;
 using namespace multi_fixture;
 int main() {
-    // Every accepted layout fits both backing arrays and retains at least as
-    // many completed laps as the previous 24/16-byte per-bin layout.
-    for(unsigned length=100;length<=16384;++length) {
-        TrackHistory layout(length);
-        const auto old_bytes=22*layout.pedals*24+98*layout.extended*16;
-        assert(layout.slots>=std::min(71u,(255u*1024*1024)/old_bytes));
+    // Exhaustively check both layouts including the added battery lanes.
+    for(unsigned grid:{22u,24u}) for(unsigned length=100;length<=16384;++length) {
+        TrackHistory layout(length,grid);
+        assert(layout.slots>=39 && layout.slots<=79);
+        if(length<=8192) assert(layout.slots==79);
+        if(length<=9152) assert(layout.slots>=71);
+        assert(layout.pedal_blocks()*sizeof(PedalBlock)+layout.extra_blocks()*sizeof(ExtraBlock)<=history_budget);
         assert(layout.pedal_blocks()<=history_backing[0] && layout.extra_blocks()<=history_backing[1]);
     }
     auto owner=std::make_unique<MultiRecorder>();auto& r=*owner;assert(r.initialize());
@@ -68,7 +69,7 @@ int main() {
     // A long race lets every driver finish 78 detailed laps, with timing-only overflow.
     r.reset();r.accept(session(1,0,7004),0);r.accept(participants(1,.01f,22),.01);
     assert(r.detailed_lap_capacity()==78);
-    assert(r.active_storage_bytes()==147200384);
+    assert(r.active_storage_bytes()==155544048);
     unsigned frame=2;float time=.02f;
     for(unsigned lap=1;lap<=200;++lap) {
         if(lap%20==1) r.accept(participants(frame++,time,22),time);

@@ -13,6 +13,9 @@ struct Diagnostics {
     double previous{},bucket{},since{};
     float hz{},cost{},rebuild{};
     bool driving{};
+    const char* status="Waiting";
+    unsigned last_end{},charge_pairs{},native_samples{};
+    double mean_kj{};
     void frame(double now,bool track,unsigned received) {
         if(!track) {driving=false;return;}
         if(!driving || now<previous) {
@@ -63,22 +66,27 @@ struct ReviewDraw {
             std::snprintf(buf,sizeof buf,"DEBUG    %.2f / %.2f MiB occupied     Panel %.3f ms     %u review vertices",used,capacity,stats.cost,quads*6);
             label(22,-81,buf,cyan);return;
         }
-        label(22,-105,"F6 DEBUG",cyan);label(22,-67,r.recording()?"Recording":"Off");
+        label(22,-105,"F6 DEBUG",cyan);label(22,-78,stats.status);
+        std::snprintf(buf,sizeof buf,"UDP %u",r.format());label(22,-51,r.format()?buf:"UDP --");
         for(float x:{168,562,858,1170,1472}) rect(x,-105,1,80,0x414953ff);
-        label(190,-108,"RECORDER MEMORY",cyan);
+        label(190,-108,r.recording()?"RECORDER MEMORY":"RECORDING OFF",cyan);
         float fill=capacity?used/capacity:0;
         std::snprintf(buf,sizeof buf,"Occupied    %.2f / %.2f MiB   (%.1f%%)",used,capacity,fill*100);
         label(190,-83,buf);rect(190,-60,340,4,0x414953ff);
         if(fill>0) rect(190,-60,340*fill,4,cyan);
-        std::snprintf(buf,sizeof buf,"Allocated    %.2f MiB",(r.storage_bytes()+sizeof r)/mib);
+        if(stats.charge_pairs)
+            std::snprintf(buf,sizeof buf,"ERS mean gap %.1f kJ  /  %u pairs",stats.mean_kj,stats.charge_pairs);
+        else std::snprintf(buf,sizeof buf,"%.2f MiB   /   %s",(r.storage_bytes()+sizeof r)/mib,
+                           stats.native_samples?"Native ERS on":"No native ERS");
         label(190,-49,buf);
-        label(586,-108,"SESSION",cyan);
+        const char* reason[]={"First","Exit","Restart","Unload"};
+        std::snprintf(buf,sizeof buf,"SESSION %u   /   %s",r.sessions(),reason[stats.last_end]);
+        label(586,-108,buf,cyan);
         unsigned laps=0;
-        for(unsigned i=0;i<22;++i) laps+=unsigned(r.driver(i).size());
+        for(unsigned i=0;i<field_size;++i) laps+=unsigned(r.driver(i).size());
         std::snprintf(buf,sizeof buf,"Drivers  %u     Laps  %u",r.session_ready()?r.driver_count():0,laps);
         label(586,-79,buf);
-        if(stats.hz) std::snprintf(buf,sizeof buf,"Last telemetry   %.0f Hz",stats.hz);
-        else std::snprintf(buf,sizeof buf,"Last telemetry   --");
+        std::snprintf(buf,sizeof buf,"%.0f Hz   /   %u rejected",stats.hz,r.rejected());
         label(586,-51,buf);
         label(882,-108,"F6 CPU",cyan);
         std::snprintf(buf,sizeof buf,"Last paint    %.3f ms",stats.cost);label(882,-79,buf);

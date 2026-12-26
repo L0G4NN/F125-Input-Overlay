@@ -54,3 +54,9 @@ Also verify F6 rebinding, late race results, all seven pages with a player/AI co
 ### 0.6.0 game checks
 
 Compare a lap against itself and then swap X/Y on different laps. Inspect a corner, a straight, missing timing and a restricted opponent. Verify 24/48/96 views, pinning, all four modes, changing roster and late results. Compare corner positions and direction against on-track landmarks on standard and reverse layouts. Check the recorded line after a full lap. Enable debug and confirm the live HUD has no debug panel, the last on-track history freezes in F6 and the lap picker remains readable at 1080p and 1440p.
+
+### 0.7.0 release checks
+
+Run the dense replay with arguments `7004 78` and `8192 78 2026`. Verify 1,716 and 1,872 detailed laps respectively. Use `16384 78 2026` to check quota overflow.
+
+In the game, run practice, qualifying and a race without relaunching. Repeat after quitting a session before leaving the garage. Compare F6 and the live HUD. Release a busy port 20777 and check automatic recovery. Test an unlisted circuit and check the map at the finish line. Compare the player's native charge with the in-game battery indicator. Check public and restricted opponents, a flashback, the final classification and both UDP formats.

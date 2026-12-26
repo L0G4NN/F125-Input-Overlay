@@ -4,6 +4,7 @@
 #include <bit>
 #include <span>
 namespace input_trace {
+inline unsigned u16(const unsigned char* p) { return unsigned(p[0]) | unsigned(p[1])<<8; }
 inline std::uint32_t u32(const unsigned char* p) {
     return std::uint32_t(p[0]) | std::uint32_t(p[1])<<8 | std::uint32_t(p[2])<<16 | std::uint32_t(p[3])<<24;
 }
@@ -15,14 +16,24 @@ struct Pedals {
     double time;
     float throttle, brake;
 };
-// EA F1 25 v3: packed little-endian header 29 bytes, packet 6 v1,
-// 22 car entries of 60 bytes, 3 trailing panel/gear bytes.
-// Zero entries are unsupported. Check the ID before indexing the size table.
+// EA F1 25 and 2026 Season Pack, packet version 1. The wire format,
+// not the season of the cars being driven, determines every array stride.
+struct PacketLayout {
+    unsigned format,cars,motion,telemetry,status,participant;
+    unsigned sizes[14];
+};
+constexpr PacketLayout standard{2025,22,60,60,55,57,{1349,753,1285,0,1284,0,1352,1239,1042,0,0,1460,0,273}};
+constexpr PacketLayout season{2026,24,54,59,59,60,{1325,926,1399,0,1470,0,1448,1445,1134,0,0,1460,0,273}};
+inline const PacketLayout& layout_of(std::span<const unsigned char> p) {
+    return u16(p.data())==2026?season:standard;
+}
 inline bool decode_review_header(std::span<const unsigned char> p, Pedals& out) {
-    static constexpr unsigned sizes[]{1349,753,1285,0,1284,0,1352,1239,1042,0,0,1460,0,273};
-    if(p.size()<29 || p[6]>=std::size(sizes) || p.size()!=sizes[p[6]] ||
-       (unsigned(p[0]) | unsigned(p[1])<<8)!=2025 || p[2]!=25 || p[5]!=1 ||
-       p[27]>=22 || p[28]!=255) return false;
+    if(p.size()<29 || p[5]!=1 || p[28]!=255) return false;
+    const auto& layout=layout_of(p);
+    if(u16(p.data())!=layout.format || (p[2]!=25 && p[2]!=26) || p[27]>=layout.cars) return false;
+    if(p[6]==200) {
+        if(layout.format!=2025 || p.size()!=98) return false;
+    } else if(p[6]>=std::size(layout.sizes) || p.size()!=layout.sizes[p[6]]) return false;
     const float t=f32(p.data()+15);
     if(!std::isfinite(t) || t<0) return false;
     out={std::uint64_t(u32(p.data()+7)) | std::uint64_t(u32(p.data()+11))<<32,
@@ -30,11 +41,11 @@ inline bool decode_review_header(std::span<const unsigned char> p, Pedals& out) 
     return true;
 }
 inline bool decode_header(std::span<const unsigned char> p, Pedals& out) {
-    return p.size()==1352 && p[6]==6 && decode_review_header(p,out);
+    return p.size()>=29 && p[6]==6 && decode_review_header(p,out);
 }
 // Header validation guarantees the stride and offsets used here.
 inline bool decode_pedals(std::span<const unsigned char> p, Pedals& out) {
-    const auto* car=p.data()+29+60*out.player;
+    const auto* car=p.data()+29+layout_of(p).telemetry*out.player;
     out.throttle=f32(car+2); out.brake=f32(car+10);
     return std::isfinite(out.throttle) && std::isfinite(out.brake) &&
            out.throttle>=0 && out.throttle<=1 && out.brake>=0 && out.brake<=1;
@@ -63,8 +74,11 @@ public:
     Trace<> trace;
     bool accept(std::span<const unsigned char> bytes, double wall) {
         Pedals next{};
-        if(!decode_header(bytes,next) || !std::isfinite(wall)) return false;
-        if(trace.state()==State::paused) return false;
+        return decode_header(bytes,next) && accept_telemetry(bytes,next,wall);
+    }
+    // The shared router validates the packet header once for both consumers.
+    bool accept_telemetry(std::span<const unsigned char> bytes,Pedals next,double wall) {
+        if(!std::isfinite(wall) || trace.state()==State::paused) return false;
         // Validate once, before committing any identity or ordering state.
         // Only a newer packet for the established player can signal a gap.
         if(!decode_pedals(bytes,next)) {
@@ -91,6 +105,9 @@ public:
     // Keep source identity and ordering across lifecycle resets. A restart with
     // the same UID can rewind time while its overall frame continues forward.
     void clear() { trace.clear(); }
+    // Called only for an accepted Session boundary. The recorder has already
+    // rejected retired UIDs, even those for which no pedals ever arrived.
+    void begin_session() { clear(); have_=false; retired_={}; }
 private:
     RetiredSessions retired_;
     bool have_{};

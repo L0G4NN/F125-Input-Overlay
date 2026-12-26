@@ -8,6 +8,7 @@
 #include "core/receive_gate.hpp"
 #include "perf_probes.hpp"
 #include "review_panel.hpp"
+#include "live_charge.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -29,7 +30,12 @@ input_trace::review::Diagnostics diagnostics;
 bool review_supported{};
 using PauseQuery=std::uint32_t (*)();
 PauseQuery pause_query{};
-bool attempted{}, socket_error{}, was_enabled=true;
+bool socket_error{}, was_enabled=true;
+input_trace::Retry retry;
+const SwoftyLive* live{};
+input_trace::review::LiveCharge charge;
+std::atomic<unsigned> end_reason{0};
+unsigned last_end{};
 void watch_settings() {
     auto watch=[](const char* id,unsigned type,SwoftySettingFn callback,void* target) {
         SwoftySettingValue value{};
@@ -55,14 +61,30 @@ void watch_settings() {
         },&slider);
     }
 }
-void reset_event(const SwoftyEvent*,void*) { reset_requested=true; paused=false; }
+void reset_event(const SwoftyEvent* e,void*) {
+    if(!std::strcmp(e->name,SWOFTY_EVENT_SESSION_END))
+        end_reason=e->a==1?2u:e->a==2?3u:1u;
+    paused=false;
+    reset_requested=true;
+}
 void pause_event(const SwoftyEvent* e,void*) {
     paused=std::strcmp(e->name,SWOFTY_EVENT_PAUSE)==0;
 }
-void open_socket() {
-    attempted=true;
+void disconnect() {
+    if(sock!=INVALID_SOCKET) {closesocket(sock);sock=INVALID_SOCKET;WSACleanup();}
+}
+void socket_failed(double now,int error) {
+    if(!socket_error) api->log("[input-overlay] UDP 20777 unavailable (%d). Retrying.",error);
+    socket_error=true;
+    disconnect();
+    retry.fail(now);
+    feed.trace.unavailable();recorder.transport_gap();
+    receive_gate.exhausted();
+}
+void open_socket(double now) {
     WSADATA w{};
-    if(WSAStartup(MAKEWORD(2,2),&w)!=0) {socket_error=true; return;}
+    const int result=WSAStartup(MAKEWORD(2,2),&w);
+    if(result!=0) {socket_failed(now,result);return;}
     sock=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);
     BOOL exclusive=TRUE;
     u_long nonblock=1;
@@ -72,34 +94,42 @@ void open_socket() {
        reinterpret_cast<const char*>(&exclusive),sizeof exclusive)==SOCKET_ERROR ||
        ioctlsocket(sock,FIONBIO,&nonblock)==SOCKET_ERROR ||
        bind(sock,reinterpret_cast<sockaddr*>(&address),sizeof address)==SOCKET_ERROR) {
-        api->log("[input-overlay] UDP bind failed (%d). Close other listeners on port 20777 and restart.",WSAGetLastError());
-        if(sock!=INVALID_SOCKET) closesocket(sock);
-        sock=INVALID_SOCKET; WSACleanup(); socket_error=true;
+        const int error=WSAGetLastError();
+        if(sock==INVALID_SOCKET) WSACleanup();
+        socket_failed(now,error);
+        return;
     }
+    if(socket_error) api->log("[input-overlay] UDP 20777 recovered");
+    socket_error=false;retry={};
+    receive_gate.exhausted();
 }
 void paint(SwoftyPaint* p,void*) {
     const bool debug=debug_enabled.load() && review_supported;
-    unsigned received=0;
+    const auto received_before=recorder.received();
     const bool reset=reset_requested.exchange(false);
     if(reset || !was_enabled || (!debug && diagnostics.previous)) diagnostics={};
-    if(reset) { feed.clear(); recorder.reset(); if(review_supported) review_panel.close(api->overlay); }
+    if(reset) {
+        feed.clear();recorder.reset();charge={};
+        if(auto reason=end_reason.exchange(0)) last_end=reason;
+        if(review_supported) review_panel.close(api->overlay);
+    }
     bool on=enabled.load();
     if(!on) {
-        if(sock!=INVALID_SOCKET) { closesocket(sock); sock=INVALID_SOCKET; WSACleanup(); }
+        disconnect();
         if(!was_enabled) return;
-        attempted=false; socket_error=false; feed.clear();
+        retry={};socket_error=false;feed.clear();charge={};
         recorder.set_recording(false); recorder.transport_gap();
         if(review_supported) review_panel.close(api->overlay);
         was_enabled=false; return;
     }
     const auto& perf = registered_probes.for_frame(profiling.load(std::memory_order_relaxed));
-    if(!attempted) open_socket();
+    const double now=double(GetTickCount64())/1000;
+    if(sock==INVALID_SOCKET && retry.due(now)) open_socket(now);
     if(on!=was_enabled) {feed.clear(); recorder.reset(); receive_gate=input_trace::ReceiveGate{}; was_enabled=on;}
     recorder.set_recording(recording.load());
     feed.trace.set_history(history.load());
     const bool is_paused=pause_query?pause_query()!=0:paused.load();
     if(is_paused) feed.trace.pause(); else feed.trace.resume();
-    const double now=double(GetTickCount64())/1000;
     if(receive_gate.begin(now,reset,is_paused)) { recorder.transport_gap(); if(!is_paused) feed.trace.unavailable(); }
     if(sock!=INVALID_SOCKET) {
         const input_trace::PerfProbes::Scope timing(perf, perf.udp);
@@ -112,12 +142,12 @@ void paint(SwoftyPaint* p,void*) {
                 const int error=WSAGetLastError();
                 if(error==WSAEMSGSIZE) { feed.trace.unavailable(); recorder.transport_gap(); continue; }
                 if(error==WSAEWOULDBLOCK) { receive_gate.drained(); drained=true; }
+                else socket_failed(now,error);
                 break;
             }
             const std::span<const unsigned char> bytes{packet,std::size_t(got)};
             if(!is_paused && receive_gate.accept()) {
-                if(feed.accept(bytes,now)) ++received;
-                recorder.accept(bytes,now);
+                recorder.accept(bytes,now,&feed);
             } else if(is_paused && bytes.size()>=29 && (bytes[6]==8 || bytes[6]==11)) {
                 recorder.accept(bytes,now);
             }
@@ -125,12 +155,23 @@ void paint(SwoftyPaint* p,void*) {
         if(!drained) { receive_gate.exhausted(); feed.trace.unavailable(); recorder.transport_gap(); }
     }
     feed.tick(now);
+    if(!is_paused) charge.read(live,recorder,now);
     float sw=0,sh=0; auto ov=api->overlay; ov->size(p,&sw,&sh);
     if(sw<1 || sh<1) { if(review_supported) review_panel.close(ov); return; }
     const bool review_safe=input_trace::review_interactive(is_paused,recorder.garage(now));
     DWORD foreground_pid=0;
     if(review_supported && review_safe) GetWindowThreadProcessId(GetForegroundWindow(),&foreground_pid);
-    if(debug) diagnostics.frame(input_trace::review::review_seconds(),!is_paused && recorder.on_track(now),received);
+    if(debug) {
+        diagnostics.frame(input_trace::review::review_seconds(),!is_paused && recorder.on_track(now),
+                          recorder.received()-received_before);
+        diagnostics.status=socket_error?"Retrying":!recorder.session_ready()?"No session":
+            is_paused?"Paused":!recorder.fresh_lap(now)?"No lap data":
+            feed.trace.state()==input_trace::State::live?"Live":"No pedals";
+        diagnostics.last_end=last_end;
+        diagnostics.charge_pairs=charge.pairs;
+        diagnostics.mean_kj=charge.pairs?charge.total_error_kj/charge.pairs:0;
+        diagnostics.native_samples=charge.samples;
+    }
     review_panel.paint(api,p,recorder,review_safe,
                        foreground_pid==GetCurrentProcessId(),VK_F1+review_key.load()-1,review_supported,perf,debug?&diagnostics:nullptr,graph_axis.load());
     if(review_panel.open()) return;
@@ -140,7 +181,8 @@ void paint(SwoftyPaint* p,void*) {
     if(socket_error || feed.trace.state()!=input_trace::State::live) {
         if(input_trace::show_waiting_hud(is_paused,recorder.garage(now)))
             ov->text(p,x+8*scale,y+6*scale,14*scale,0xffffffff,
-                     socket_error?"UDP port 20777 unavailable":"Waiting for UDP");
+                     socket_error?"UDP 20777 unavailable - retrying":
+                      recorder.session_ready()?"Waiting for UDP pedals":"Waiting for UDP session");
         return;
     }
     if(!input_trace::show_live_hud(hide_in_menus.load(),is_paused,recorder.on_track(now))) return;
@@ -203,6 +245,8 @@ void release_review_pages(void* pages) { VirtualFree(pages,0,MEM_RELEASE); }
 void start() {
     HMODULE core=GetModuleHandleW(L"swofty_core.dll");
     if (core) {
+        auto get_live=std::bit_cast<SwoftyCoreLiveFn>(GetProcAddress(core,"SwoftyCoreLive"));
+        if(get_live) live=get_live();
         using Probes = input_trace::PerfProbes;
         registered_probes = Probes::create(
             std::bit_cast<Probes::Register>(GetProcAddress(core, "SwoftyPerfProbe")),
@@ -222,7 +266,7 @@ void start() {
     for(auto event:{SWOFTY_EVENT_PAUSE,SWOFTY_EVENT_RESUME})
         api->events->subscribe(event,pause_event,nullptr,nullptr);
     int result=api->events->on_frame(register_overlay,nullptr,nullptr);
-    api->log("[input-overlay] overlay registration %d; enable UDP 2025 to 127.0.0.1:20777",result);
+    api->log("[input-overlay] overlay registration %d; enable UDP 2025 or 2026 to 127.0.0.1:20777",result);
 }
 }
 extern "C" __declspec(dllexport) const uint32_t SwoftyAddonApi=5;
